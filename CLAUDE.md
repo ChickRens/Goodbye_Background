@@ -21,6 +21,9 @@ DATABASE_URL_POSTGRES=postgres://... cargo run -- --postgres                  # 
 cargo test
 cargo check --all-targets
 
+# 配色（frontend/css/tokens.css）を変えたら: 文字と地の組み合わせが 4.5:1 以上か両モードで確かめる（未満なら終了コード 1）
+node scripts/contrast.mjs
+
 # ネットワーク制限下（ort-sys が ONNX Runtime バイナリを DL できない）で型チェックだけしたい場合
 ORT_SKIP_DOWNLOAD=1 cargo check --all-targets
 
