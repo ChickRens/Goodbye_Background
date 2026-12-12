@@ -211,7 +211,7 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
   // 重ね表示は data-state="preparing" の間だけ出るので、出し消しは CSS に任せ、ここでは走る／立つだけ決める
   const kiwi = kiwiEl ? mountKiwi(kiwiEl, { pose: 'stand', ground: 'dark' }) : null;
 
-  // kiwi: true のときだけキーウィを走らせる（フレームの準備の待ち時間）
+  // kiwi: true は準備中（.vprepare の重ね表示が出ている間）だけ。それ以外は立たせる
   function setStatus(text, tone = null, { kiwi: withKiwi = false } = {}) {
     statusEl.textContent = text;
     if (kiwi) kiwi.setPose(withKiwi && !!text ? 'run' : 'stand');
