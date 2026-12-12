@@ -73,6 +73,8 @@
         <p class="muted">残したいところをタップするだけ。登録はいりません。</p>
         <!-- エリア全体が label なので、どこを押してもファイル選択が開く。ドロップも受け付ける(js/home.js)。
              写真なら app.html、動画なら video.html へ、ブラウザ内に一時保存して渡す(js/handoff.js) -->
+        <!-- キーウィの置き場（飾り）。枠の上のふちに乗って立つ。label の外に置き、クリックを受けない（css/site.css） -->
+        <span class="start-kiwi kiwi" id="start-kiwi" aria-hidden="true"></span>
         <label class="start-zone" id="start-zone">
           <input class="start-input" id="start-input" type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.m4v,.mov" multiple />
           <span class="start-zone-title">写真・動画を選んで始める</span>
