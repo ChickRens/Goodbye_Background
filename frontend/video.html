@@ -120,10 +120,10 @@
       <div class="vstage-item vstage-result" data-views="result">
         <div id="job-wait" class="vwait">
           <!-- 処理の割合が分かる間(tracking)は値を、分からない間（準備中など）は値なしの動き続けるメーターを出す -->
+          <!-- メーターの上に離して置くキーウィ（飾り）。バーの上ではなく独立した行で、その場で走る。出し消しは js/video/page.js -->
+          <span id="job-kiwi" class="vmeter-kiwi kiwi" aria-hidden="true"></span>
           <div class="vmeter">
             <div class="vmeter-track">
-              <!-- メーターの上を走るキーウィ（飾り）。メーターの真ん中の上でその場で走る。出し消しは js/video/page.js -->
-              <span id="job-kiwi" class="vmeter-kiwi kiwi" aria-hidden="true"></span>
               <progress id="job-progress" class="vmeter-bar" max="1" aria-label="切り抜きの進み具合"></progress>
             </div>
             <span id="job-meter-label" class="vmeter-label"></span>

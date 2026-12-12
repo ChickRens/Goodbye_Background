@@ -874,18 +874,12 @@
     }
 }
 
-/* 書き出しのメーターの上で、その場で走るキーウィ。進み具合は追わず、メーターの真ん中に立つ */
-.vmeter-track {
-    position: relative;
-    padding-top: 34px; /* キーウィ（幅 44px で高さ約 35px）が立つぶん */
-}
-
+/* 書き出し中のキーウィ（飾り）。バーの上ではなく、メーターの行の上に離して中央で走る（進み具合は追わない）。
+   幅は準備中の .vprepare-kiwi と揃える。足元の影は地の色の上に出る（バーとは重ならない） */
 .vmeter-kiwi {
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    width: 44px;
-    margin-left: -22px; /* 幅の半分。メーターの真ん中に置く */
+    display: block;
+    width: 84px;
+    margin-bottom: var(--space-2);
     pointer-events: none;
 }
 
