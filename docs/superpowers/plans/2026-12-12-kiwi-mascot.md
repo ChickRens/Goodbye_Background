@@ -47,7 +47,7 @@
 | Modify `frontend/video.html`, `frontend/js/video/preview.js`, `frontend/js/video/page.js`, `frontend/css/video.css`, `frontend/js/video/selftest.html` | 動画のロード中・書き出しのメーター |
 | Create `scripts/kiwi/forest.js`, `scripts/kiwi/render.mjs`, `scripts/kiwi/README.md` | 森の背景と、例・ファビコンの書き出し |
 | Create `frontend/assets/kiwi-example-before.png`, `frontend/assets/kiwi-example-before.mp4`, ファビコン一式 | 書き出した成果物（git に入れる） |
-| Modify `.gitignore`, `frontend/README.md`, `CLAUDE.md` | assets を git 管理に、ドキュメント |
+| Modify `.gitignore`, `frontend/README.md`, `CLAUDE.md` | キーウィの例の動画を git に入れる、ドキュメント |
 
 ---
 
@@ -197,37 +197,34 @@ git commit -m "feat(frontend): キーウィを画面で動かす mountKiwi（見
 
 ---
 
-### Task 3: `frontend/assets` を git で管理する
+### Task 3: `frontend/assets` の残りの設定
+
+オーナーが master で `/frontend/assets` を `.gitignore` から外し、アイコン（`info.svg` など 5 つ）と今の例の写真（`before.png`・`after1.png`。AI で作った手の画像で、実在の人ではない）をコミット済み（`dfc15a1`）。
+残っているのは、キーウィの例の動画を入れられるようにすることだけ。
 
 **Files:**
 - Modify: `.gitignore`, `frontend/README.md`
 
-- [ ] **Step 1: `.gitignore` の `/frontend/assets` の 1 行を置き換える**（設計 §3.5 のとおり）
+- [ ] **Step 1: `.gitignore` の `*.mp4` の下に例外を足す**
 
 ```gitignore
-# frontend/assets は git で管理する。入れないもの（実在の写真を使った昔の例）だけを外す
-/frontend/assets/before.png
-/frontend/assets/after1.png
-/frontend/assets/example-video-*.mp4
-# *.mp4 は全体で外しているが、キーウィの例の動画は入れる（1 本 2MB まで）
+# キーウィの例の動画だけは git に入れる（1 本 2MB まで）
 !/frontend/assets/kiwi-example-*.mp4
 ```
 
 - [ ] **Step 2: 確かめる**
 
-Run: `mkdir -p frontend/assets && touch frontend/assets/{info.svg,before.png,kiwi-example-before.mp4,example-video-before.mp4} && git status --short --ignored frontend/assets; rm frontend/assets/{info.svg,before.png,kiwi-example-before.mp4,example-video-before.mp4}`
-Expected: `info.svg` と `kiwi-example-before.mp4` は `??`（管理対象）、`before.png` と `example-video-before.mp4` は `!!`（外れている）
+Run: `touch frontend/assets/kiwi-example-before.mp4 frontend/assets/example-video-before.mp4 && git status --short --ignored frontend/assets; rm frontend/assets/kiwi-example-before.mp4 frontend/assets/example-video-before.mp4`
+Expected: `kiwi-example-before.mp4` は `??`、`example-video-before.mp4` は `!!`
 
-- [ ] **Step 3: `frontend/README.md` の `assets/ 画像` の説明に、git で管理していること・入れないもの・アイコン等はオーナーが手元から足すことを書く**
+- [ ] **Step 3: `frontend/README.md` の `assets/ 画像` の説明に、git で管理していること・動画はキーウィの例だけ入れることを書く**
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add .gitignore frontend/README.md
-git commit -m "chore: frontend/assets を git で管理する（実在の写真を使った昔の例だけ外す）"
+git commit -m "chore: キーウィの例の動画だけ git に入れる"
 ```
-
-- [ ] **Step 5: オーナーへの依頼を最終報告に入れる**: 手元の `frontend/assets/` の `info.svg`・`warning.svg`・`danger.svg`・`success.svg`・`X.svg`・`og.png` をコミットしてもらう（この環境には無い。ファビコンは Task 8 で作り直すので不要）
 
 ---
 
