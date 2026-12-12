@@ -1,5 +1,5 @@
-// frontend/css/tokens.css の文字と地の組み合わせのコントラスト比（WCAG）を、ライト・ダークの両方で確かめる。
-// 使い方: node scripts/contrast.mjs   （4.5 未満の組が 1 つでもあれば終了コード 1）
+// frontend/css/tokens.css の文字と地（と、フォーカス枠などの非テキスト）のコントラスト比（WCAG）を、ライト・ダークの両方で確かめる。
+// 使い方: node scripts/contrast.mjs   （基準（文字 4.5、非テキスト 3）未満の組が 1 つでもあれば終了コード 1）
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -67,22 +67,27 @@ const PAIRS = [
     'success-ink/surface', 'danger-ink/surface',
     'on-status-ink/success-ink', 'on-status-ink/danger-ink',
 ];
+// 文字ではない部品（フォーカス枠・選択中の枠）は 3:1 でよい
+const NON_TEXT_PAIRS = [
+    'focus-ring/bg', 'focus-ring/surface', 'focus-ring/blue-soft',
+];
 
 let failed = 0;
 for (const [label, vars] of [['ライト', light], ['ダーク', dark]]) {
     console.log(`\n[${label}]`);
-    for (const pair of PAIRS) {
+    for (const [pair, min] of [...PAIRS.map((p) => [p, 4.5]), ...NON_TEXT_PAIRS.map((p) => [p, 3])]) {
         const [fg, bg] = pair.split('/');
         const a = resolve(vars, fg), b = resolve(vars, bg);
         if (!a || !b) {
             console.log(`  ${pair.padEnd(30)} 無い`);
+            failed++;
             continue;
         }
         const r = ratio(a, b);
-        const ok = r >= 4.5;
+        const ok = r >= min;
         if (!ok) failed++;
         console.log(`  ${pair.padEnd(30)} ${r.toFixed(2).padStart(6)}  ${ok ? 'OK' : 'NG (4.5 未満)'}`);
     }
 }
-console.log(failed ? `\n${failed} 件が 4.5:1 未満` : '\n全て 4.5:1 以上');
+console.log(failed ? `\n${failed} 件が基準未満（文字 4.5:1・非テキスト 3:1）` : '\n全て基準以上（文字 4.5:1・非テキスト 3:1）');
 process.exit(failed ? 1 : 0);

@@ -110,7 +110,7 @@
 }
 
 .vstepper li.is-current .vstepper-dot {
-    border-color: var(--primary);
+    border-color: var(--focus-ring);
     box-shadow: 0 0 0 4px var(--blue-soft);
 }
 
@@ -728,13 +728,13 @@
 }
 
 .bg-option:has(input:checked) {
-    border-color: var(--primary);
+    border-color: var(--focus-ring);
     background: var(--blue-soft);
     font-weight: 700;
 }
 
 .bg-option:has(input:focus-visible) {
-    outline: 3px solid var(--primary);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
 }
 

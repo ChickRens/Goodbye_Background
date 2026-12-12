@@ -8,8 +8,12 @@
  *   塗りの --blue（ボタン・選択中。キーウィと同じ明るい水色。上の文字 --on-blue は濃い紺）と、
  *   文字として使う水色 --accent-text は別の変数にしている。明るい水色の文字は白地では約 1.9:1 で読めないため、
  *   ライトの文字用は同じ色相のまま暗くする（ダークは地が暗いので塗りと同じ色でよい）。
- *   リンク・ラベル・手順の番号など「文字として水色」を使う所は --accent-text、背景・枠・accent-color は --blue。
- *   ライト: ink on bg ≒ 14.1:1 / ink-muted on bg ≒ 6.1:1 / accent-text on bg ≒ 4.9:1 / on-blue on blue ≒ 9.1:1
+ *   リンク・ラベル・手順の番号など「文字として水色」を使う所は --accent-text（そのホバーは少し暗い --accent-text-hover）、
+ *   背景・枠・accent-color は --blue。
+ *   キーボードのフォーカス枠と選択中の枠（アクティブなサムネイル・選ばれた背景色・今の手順の丸）は --focus-ring。
+ *   明るい水色の枠は白地で 1.6:1 しかなく見えない（非テキストは 3:1 が要る）ため、ライトでは --accent-text と同じ濃さにしている。
+ *   ライト: ink on bg ≒ 14.1:1 / ink-muted on bg ≒ 6.1:1 / accent-text on bg ≒ 4.9:1 / accent-text-hover on bg ≒ 6.9:1 /
+ *   on-blue on blue ≒ 9.1:1 / focus-ring on bg ≒ 4.9:1・on surface ≒ 5.2:1（非テキストは 3:1 以上）
  *   （どれも WCAG AA の 4.5:1 以上。`node scripts/contrast.mjs` で全ての組を確かめられる）
  *
  * ダークモード: 端末の設定(prefers-color-scheme)に合わせて、下の @media で色だけを差し替える。
@@ -29,6 +33,7 @@
     --on-blue: hsl(200 50% 14%);      /* --blue の上の文字（濃い紺） */
     --accent-text: hsl(194 100% 30%); /* 文字として使う水色（リンク・ラベル・手順の番号） */
     --accent-text-hover: hsl(194 100% 24%); /* 同じ文字のホバー（--blue-hover は明るすぎて文字に使えない） */
+    --focus-ring: hsl(194 100% 30%);  /* キーボードのフォーカス枠・選択中の枠（文字ではない部品。白や地に 3:1 以上） */
 
     /* 状態の色。トーストの背景・サムネイルの点に使うので、上に --card-text(濃い文字)を乗せられる明るさにしている */
     --danger: hsl(4 100% 75%);
@@ -85,6 +90,7 @@
         --on-blue: hsl(200 50% 10%);
         --accent-text: hsl(194 100% 68%);
         --accent-text-hover: hsl(194 100% 76%);
+        --focus-ring: hsl(194 100% 68%);
 
         --success-ink: hsl(145 75% 62%);
         --danger-ink: hsl(4 100% 75%);

@@ -40,7 +40,7 @@ button {
 }
 
 :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
@@ -252,7 +252,7 @@ button {
 }
 
 .strip.is-dragover {
-    outline: 2px dashed var(--primary);
+    outline: 2px dashed var(--focus-ring);
     outline-offset: -2px;
     border-radius: var(--radius-sm);
 }
@@ -304,7 +304,7 @@ button {
 }
 
 .strip-thumb.is-active {
-    border-color: var(--primary);
+    border-color: var(--focus-ring);
     box-shadow: 0 0 0 2px var(--blue-soft);
 }
 
