@@ -1,5 +1,5 @@
 // キーウィのマスコット: 絵（SVG）と走りの計算（時刻 → 部品の位置）。
-// ここは純粋関数だけ（DOM を触らない）。画面で動かす mountKiwi は同じファイルの後のタスクで足す。
+// 絵と計算は純粋関数（kiwiPose / kiwiSvg）。画面で動かす mountKiwi だけが DOM を触る。
 // 色は tokens.css に入れない（ダークモードでも同じ色）。影だけは地の色に合わせて ground で切り替える。
 
 // 走りの値（オーナーが走り方ラボで決めたもの）
@@ -103,8 +103,16 @@ function dustSvg(t, run) {
   return out;
 }
 
+// 部品ごとの transform（kiwiSvg の初期描画と mountKiwi の毎フレーム更新で同じ式を使う）
+const upperTransform = (P) => `translate(0 ${f(P.bodyY)}) rotate(${f(P.lean)} ${PIVOT[0]} ${PIVOT[1]}) translate(${PIVOT[0]} ${PIVOT[1]}) scale(${f(P.sx * 1000) / 1000} ${f(P.sy * 1000) / 1000}) translate(${-PIVOT[0]} ${-PIVOT[1]})`;
+const headTransform = (P) => `translate(0 ${f(P.headY)}) rotate(${f(P.headRot)} ${HEAD.cx} ${f(HEAD.cy + HEAD.r)})`;
+const tailTransform = (P) => `rotate(${f(P.tail)} 84 157)`;
+const seamTransform = (P) => `translate(0 ${f(P.headY)})`;
+const footTransform = (ft) => `translate(${f(ft.x)} ${f(ft.y)}) rotate(${f(ft.rot)})`;
+const shadowRx = (P) => f(70 - 22 * P.up);
+
 const shoe = (k, ft) =>
-  `<g data-part="foot${k}" transform="translate(${f(ft.x)} ${f(ft.y)}) rotate(${f(ft.rot)})"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
+  `<g data-part="foot${k}" transform="${footTransform(ft)}"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
 
 // その時刻の姿の <svg> 文字列。pose: 'stand' | 'run'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
 // id は SVG 内の id（clipPath）の接頭辞。1 ページに複数匹置くときは匹ごとに変える（同じ id が重なると、
@@ -114,20 +122,20 @@ export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light', i
   const run = KIWI_RUN;
   const running = pose === 'run';
   const P = running ? kiwiPose(t, run) : standPose(t, run);
-  const upper = `translate(0 ${f(P.bodyY)}) rotate(${f(P.lean)} ${PIVOT[0]} ${PIVOT[1]}) translate(${PIVOT[0]} ${PIVOT[1]}) scale(${f(P.sx * 1000) / 1000} ${f(P.sy * 1000) / 1000}) translate(${-PIVOT[0]} ${-PIVOT[1]})`;
-  const head = `translate(0 ${f(P.headY)}) rotate(${f(P.headRot)} ${HEAD.cx} ${f(HEAD.cy + HEAD.r)})`;
+  const upper = upperTransform(P);
+  const head = headTransform(P);
   const shadowFill = ground === 'dark' ? C.shadowDark : C.shadowLight;
   const body = [
-    `<ellipse data-part="shadow" cx="150" cy="253" rx="${f(70 - 22 * P.up)}" ry="7" fill="${shadowFill}"${run.shadowOn ? '' : ' display="none"'}/>`,
+    `<ellipse data-part="shadow" cx="150" cy="253" rx="${shadowRx(P)}" ry="7" fill="${shadowFill}"${run.shadowOn ? '' : ' display="none"'}/>`,
     `<g data-part="dust">${running ? dustSvg(t, run) : ''}</g>`,
     shoe(0, P.feet[0]),
     `<g data-part="upper" transform="${upper}">`,
-    `<g data-part="tail" transform="rotate(${f(P.tail)} 84 157)" fill="${C.body}"><circle cx="65.2" cy="156.7" r="13.5"/><circle cx="71.9" cy="137.8" r="10.8"/><circle cx="71.9" cy="175.6" r="10.8"/></g>`,
+    `<g data-part="tail" transform="${tailTransform(P)}" fill="${C.body}"><circle cx="65.2" cy="156.7" r="13.5"/><circle cx="71.9" cy="137.8" r="10.8"/><circle cx="71.9" cy="175.6" r="10.8"/></g>`,
     `<clipPath id="${id}-clip-body"><circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}"/></clipPath>`,
     `<circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}" fill="${C.body}"/>`,
     `<g clip-path="url(#${id}-clip-body)">`,
     `<g stroke="${C.streak}" stroke-width="7" stroke-linecap="round" fill="none"><path d="M96.8 133.1 q26.3 -13.7 52.5 0"/><path d="M94.5 158.5 q31.6 -13.7 63.3 0"/><path d="M96.8 183.9 q26.3 -13.7 52.5 0"/></g>`,
-    `<g data-part="seam" transform="translate(0 ${f(P.headY)})"><circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="none" stroke="${C.seam}" stroke-width="6"/></g>`,
+    `<g data-part="seam" transform="${seamTransform(P)}"><circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="none" stroke="${C.seam}" stroke-width="6"/></g>`,
     `</g>`,
     `<g data-part="head" transform="${head}">`,
     `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="${C.body}"/>`,
@@ -139,4 +147,99 @@ export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light', i
   ].join('');
   const inner = facing === -1 ? `<g transform="translate(380 0) scale(-1 1)">${body}</g>` : body;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${KIWI_VIEWBOX}" aria-hidden="true" focusable="false">${inner}</svg>`;
+}
+// ---- 画面で動かす ----
+
+let mountCount = 0; // 匹ごとに clipPath の id を変えるための通し番号
+
+// container にキーウィを置いて動かす。SVG は 1 回だけ入れ、毎フレームは部品の transform（と目・土ぼこり・影）だけ書き換える。
+// 立ち姿でもまばたきのために rAF を 1 本回す。止める条件:
+//   - prefers-reduced-motion: reduce … 何も予約しない（立ち姿・目を開けたまま。setPose('run') も無視）
+//   - タブが裏（document.hidden）／画面の外（IntersectionObserver が isIntersecting: false）… 予約しない。戻ると続きから
+// 時刻は rAF のタイムスタンプの差を足し上げる（止まっていた間は進まない）。setPose('run') の時点を t=0 にする。
+export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = reduced ? 'stand' : pose;
+  let t = 0; // 動きの経過秒
+  let last = null; // 直前のフレームのタイムスタンプ（止まっている間は null）
+  let rafId = null;
+  let visible = true; // まだ観測されていない間は見えている扱い
+  let destroyed = false;
+
+  container.classList.add('kiwi');
+  container.innerHTML = kiwiSvg({ pose: cur, t: 0, facing, ground, id: `kiwi-${++mountCount}` });
+  const svg = container.querySelector('svg');
+  const part = (name) => svg.querySelector(`[data-part="${name}"]`);
+  const el = Object.fromEntries(['upper', 'head', 'tail', 'foot0', 'foot1', 'seam', 'eye', 'dust', 'shadow'].map((n) => [n, part(n)]));
+  let lastEye = el.eye.innerHTML;
+  let lastDust = el.dust.innerHTML;
+
+  function render() {
+    const P = cur === 'run' ? kiwiPose(t) : standPose(t, KIWI_RUN);
+    el.upper.setAttribute('transform', upperTransform(P));
+    el.head.setAttribute('transform', headTransform(P));
+    el.tail.setAttribute('transform', tailTransform(P));
+    el.seam.setAttribute('transform', seamTransform(P));
+    el.foot0.setAttribute('transform', footTransform(P.feet[0]));
+    el.foot1.setAttribute('transform', footTransform(P.feet[1]));
+    el.shadow.setAttribute('rx', shadowRx(P));
+    const eye = eyeSvg(P.blink);
+    if (eye !== lastEye) { el.eye.innerHTML = eye; lastEye = eye; }
+    const dust = cur === 'run' ? dustSvg(t, KIWI_RUN) : '';
+    if (dust !== lastDust) { el.dust.innerHTML = dust; lastDust = dust; }
+  }
+
+  const canRun = () => !destroyed && !reduced && visible && !document.hidden;
+
+  function frame(ts) {
+    rafId = null;
+    if (!canRun()) { last = null; return; }
+    if (last !== null) t += (ts - last) / 1000;
+    last = ts;
+    render();
+    schedule();
+  }
+
+  function schedule() {
+    if (rafId === null && canRun()) rafId = requestAnimationFrame(frame);
+  }
+
+  function pause() {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    last = null;
+  }
+
+  function sync() { if (canRun()) schedule(); else pause(); }
+
+  const onVisibility = () => sync();
+  document.addEventListener('visibilitychange', onVisibility);
+  let observer = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      sync();
+    });
+    observer.observe(container);
+  }
+  schedule();
+
+  return {
+    setPose(next) {
+      if (destroyed || reduced || next === cur) return;
+      cur = next;
+      t = 0;
+      last = null;
+      render();
+      schedule();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      pause();
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (observer) observer.disconnect();
+      container.innerHTML = '';
+      container.classList.remove('kiwi');
+    },
+  };
 }

@@ -21,7 +21,47 @@
 <ul id="results"></ul>
 <p id="summary"></p>
 <script type="module">
-  import { KIWI_RUN, KIWI_VIEWBOX, kiwiPose, kiwiSvg } from './kiwi.js?v=1.6.2';
+  import { KIWI_RUN, KIWI_VIEWBOX, kiwiPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.6.2';
+
+
+  // mountKiwi 用の偽物: rAF は手で進める（予約中の本数を数える）、matchMedia・IntersectionObserver も差し替える
+  function withFake(opts, fn) {
+    const { reduced = false, io = false } = opts;
+    const saved = {
+      raf: window.requestAnimationFrame, caf: window.cancelAnimationFrame,
+      mm: window.matchMedia, io: window.IntersectionObserver,
+    };
+    const queue = new Map();
+    let nextId = 1;
+    window.requestAnimationFrame = (cb) => { const id = nextId++; queue.set(id, cb); return id; };
+    window.cancelAnimationFrame = (id) => { queue.delete(id); };
+    window.matchMedia = (q) => ({ matches: reduced && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} });
+    const observers = [];
+    if (io) {
+      window.IntersectionObserver = class {
+        constructor(cb) { this.cb = cb; observers.push(this); }
+        observe() {}
+        disconnect() { this.gone = true; }
+      };
+    }
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const env = {
+      el, observers,
+      pending: () => queue.size,
+      step(ts) { const cbs = [...queue.values()]; queue.clear(); cbs.forEach((cb) => cb(ts)); },
+      part: (name, root = el) => root.querySelector(`[data-part="${name}"]`),
+      setHidden(v) { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); },
+    };
+    try {
+      return fn(env);
+    } finally {
+      env.setHidden(false);
+      el.remove();
+      window.requestAnimationFrame = saved.raf; window.cancelAnimationFrame = saved.caf;
+      window.matchMedia = saved.mm; window.IntersectionObserver = saved.io;
+    }
+  }
 
   const cases = [
     ['走りの値はオーナーが決めたもの', () => KIWI_RUN,
@@ -44,6 +84,44 @@
     ['紺の地では影を暗い色に', () => [kiwiSvg({ ground: 'dark' }).includes('hsl(222 100% 12%)'), kiwiSvg().includes('hsl(214 100% 88%)')], [true, true]],
     ['id を変えると clipPath の id も別になる（同じページに複数匹置ける）', () => [kiwiSvg({ id: 'a' }).includes('id="a-clip-body"'), kiwiSvg({ id: 'b' }).includes('id="b-clip-body"'), kiwiSvg({ id: 'a' }) === kiwiSvg({ id: 'b' })], [true, true, false]],
     ['同じ id なら同じ文字列、clip-path の参照も同じ id', () => { const s = kiwiSvg({ id: 'a', pose: 'run', t: 1 }); return [s === kiwiSvg({ id: 'a', pose: 'run', t: 1 }), s.includes('url(#a-clip-body)')]; }, [true, true]],
+    ['mountKiwi は svg を 1 つ入れ、aria-hidden', () => withFake({}, ({ el }) => { const k = mountKiwi(el); const r = [el.querySelectorAll('svg').length, el.querySelector('svg').getAttribute('aria-hidden'), el.classList.contains('kiwi')]; k.destroy(); return r; }), [1, 'true', true]],
+    ['立ち姿もまばたきのために rAF を 1 本回す', () => withFake({}, ({ el, pending }) => { const k = mountKiwi(el); const r = pending(); k.destroy(); return r; }), 1],
+    ['setPose を続けて呼んでも 1 本だけ', () => withFake({}, ({ el, pending, step }) => { const k = mountKiwi(el); k.setPose('run'); k.setPose('run'); k.setPose('run'); const a = pending(); step(1000); const b = pending(); k.setPose('stand'); k.setPose('stand'); const c = pending(); k.destroy(); return [a, b, c]; }), [1, 1, 1]],
+    ['走ると体の transform が毎フレーム変わる', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el, { pose: 'run' }); step(1000); const a = part('upper').getAttribute('transform'); step(1100); const b = part('upper').getAttribute('transform'); k.destroy(); return a !== b; }), true],
+    ['setPose(run) は着地（t=0）から走り出す', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(5000); k.setPose('run'); step(9000); const a = part('upper').getAttribute('transform'); const ref = document.createElement('div'); document.body.appendChild(ref); const k2 = mountKiwi(ref, { pose: 'run' }); step(100); const b = part('upper', ref).getAttribute('transform'); k.destroy(); k2.destroy(); ref.remove(); return a === b; }), true],
+    ['destroy で rAF が止まり、置き場が空になる', () => withFake({}, ({ el, pending, step }) => { const k = mountKiwi(el, { pose: 'run' }); step(1000); k.destroy(); const r = [pending(), el.innerHTML, el.classList.contains('kiwi')]; step(1100); return [...r, pending()]; }), [0, '', false, 0]],
+    ['destroy を 2 回呼んでも壊れない', () => withFake({}, ({ el }) => { const k = mountKiwi(el); k.destroy(); k.destroy(); k.setPose('run'); return el.innerHTML; }), ''],
+    ['document.hidden の間は描かない（戻すと続きから）', () => withFake({}, ({ el, step, pending, part, setHidden }) => {
+      const k = mountKiwi(el, { pose: 'run' }); step(1000); step(1100);
+      const a = part('upper').getAttribute('transform');
+      setHidden(true); document.dispatchEvent(new Event('visibilitychange')); step(1200); step(5000);
+      const b = part('upper').getAttribute('transform'); const p1 = pending();
+      setHidden(false); document.dispatchEvent(new Event('visibilitychange')); const p2 = pending();
+      step(9000); const c = part('upper').getAttribute('transform'); step(9100); const d = part('upper').getAttribute('transform');
+      k.destroy(); return [a === b, p1, p2, c === a, d !== c];
+    }), [true, 0, 1, true, true]],
+    ['IntersectionObserver が見えないと言う間は rAF を予約しない', () => withFake({ io: true }, ({ el, pending, step, observers }) => {
+      const k = mountKiwi(el, { pose: 'run' }); const a = pending();
+      observers[0].cb([{ isIntersecting: false }]); const b = pending(); step(1000); const c = pending();
+      observers[0].cb([{ isIntersecting: true }]); const d = pending();
+      k.destroy(); return [a, b, c, d, observers[0].gone === true];
+    }), [1, 0, 0, 1, true]],
+    ['まだ見えているか分からない間は見えている扱い', () => withFake({ io: true }, ({ el, pending }) => { const k = mountKiwi(el, { pose: 'run' }); const r = pending(); k.destroy(); return r; }), 1],
+    ['prefers-reduced-motion では rAF を予約せず立ち姿で目を開けたまま', () => withFake({ reduced: true }, ({ el, pending, part }) => {
+      const k = mountKiwi(el, { pose: 'run' }); const a = pending(); const t0 = part('upper').getAttribute('transform'); const eye0 = part('eye').innerHTML;
+      k.setPose('run'); const b = pending(); k.destroy();
+      return [a, b, t0 === part('upper', (() => { const d = document.createElement('div'); d.innerHTML = kiwiSvg(); return d; })()).getAttribute('transform'), eye0.includes('<circle')];
+    }), [0, 0, true, true]],
+    ['まばたきで目が閉じる（立ち姿、2.6 秒周期の 0.07 秒後）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); step(70); const closed = part('eye').innerHTML.includes('<path'); step(1000); const open = part('eye').innerHTML.includes('<circle'); k.destroy(); return [closed, open]; }), [true, true]],
+    ['影の色は ground で決まる', () => withFake({}, ({ el, part }) => { const k = mountKiwi(el, { ground: 'dark' }); const r = part('shadow').getAttribute('fill'); k.destroy(); return r; }), 'hsl(222 100% 12%)'],
+    ['2 匹置くと clipPath の id が別で、それぞれ自分の clipPath を参照する', () => withFake({}, ({ el }) => {
+      const el2 = document.createElement('div'); document.body.appendChild(el2);
+      const k1 = mountKiwi(el); const k2 = mountKiwi(el2);
+      const id = (e) => e.querySelector('clipPath').id;
+      const ref = (e) => e.querySelector('[clip-path]').getAttribute('clip-path');
+      const r = [id(el) !== id(el2), ref(el) === `url(#${id(el)})`, ref(el2) === `url(#${id(el2)})`];
+      k1.destroy(); k2.destroy(); el2.remove(); return r;
+    }), [true, true, true]],
   ];
 
   const list = document.getElementById('results');
