@@ -7,4 +7,6 @@
 .kiwi svg {
   width: 100%;
   height: auto;
+  /* 跳ねる（hop）と体が viewBox の上へはみ出すので、切り取らない */
+  overflow: visible;
 }
