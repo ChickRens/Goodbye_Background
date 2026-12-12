@@ -56,12 +56,13 @@ js/
     selftest.html 純粋な関数(clampRange / toNormalized / applyMaskAlpha)の自己テスト。ブラウザで開いて確かめる
 assets/        画像（git で管理。動画はキーウィの例だけ置く: kiwi-example-*.mp4・1 本 2MB まで）
   info.svg / warning.svg / danger.svg / success.svg / X.svg … トースト用アイコン
-  before.png / after1.png … ホーム画面の「写真」の切り抜きの例
-    （拡張子は`.png`前提。透過を見せたいのでPNG推奨。after2/after3 は v1.5 では未使用）
-  example-video-before.mp4 / example-video-after.mp4 … ホーム画面の「動画」の切り抜きの例（切り抜き前と、
-    切り抜いて背景をグリーンにした結果）。音声なし・数秒の H.264 MP4 を想定。枠は 4:5 で切り取って表示する
-    （横長の動画にするなら site.css の .example-video-frame の aspect-ratio を変える）。
-    置いていない・再生できないときは、home.js が動画の例をまるごと隠す（写真の例だけが残る）
+  kiwi-example-before.png / kiwi-example-after.webp … ホーム画面の「写真」の切り抜きの例（1200×900）。
+    before は scripts/kiwi/render.mjs で書き出した森の中のキーウィ。after はそれを本番のアプリで切り抜いて保存した
+    透過 WebP（手で加工しない）。枠は 4:3
+  kiwi-example-before.mp4 / kiwi-example-after.mp4 … ホーム画面の「動画」の切り抜きの例（切り抜き前と、
+    本番のアプリで全体の範囲を切り抜いて背景を単色にした結果）。音声なし・5 秒の H.264 MP4。枠は 16:9
+    （別の比の動画にするなら site.css の .example-video-frame の aspect-ratio を変える）。
+    再生できないときは、home.js が動画の例をまるごと隠す（写真の例だけが残る）
 ```
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
@@ -514,8 +515,6 @@ UUID v4 を組み立てる。
 - 右側（スマホでは下）に切り抜きの例を「写真」「動画」の順に並べる（それぞれ 切り抜き前 → 後）。写真は透明、
   動画は単色の背景で仕上がることが見て分かるようにしている。動画の例は自動再生（ミュート・ループ）で、
   後の動画を前の動画の再生位置に合わせ続ける。「動きを減らす」設定では自動再生せず、再生ボタンを出す。
-- 元画像(`before.png`)の右上に素材由来の「Made with AI」表示があるため、`.photo-before img` で
-  左下を基点に1.12倍に拡大して右上の角を枠の外へ押し出している（画像ファイル自体は変更しない）。
 - 「ここにドラッグ＆ドロップもできます」はマウス操作の端末（`hover: hover` かつ `pointer: fine`）でだけ表示する。
 
 ## キーウィ（js/kiwi.js / css/kiwi.css）

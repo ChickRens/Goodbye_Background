@@ -89,7 +89,7 @@ window.addEventListener('pageshow', () => {
 });
 
 // ---------- 切り抜きの例（動画） ----------
-// 例の動画(assets/example-video-*.mp4)は git 管理外。置かれていない・再生できないときは、
+// 例の動画(assets/kiwi-example-*.mp4)が置かれていない・再生できないときは、
 // 壊れた枠を見せないよう、動画の例をまるごと隠す（写真の例だけが残る）
 const videoExample = document.getElementById('example-video');
 if (videoExample) {

@@ -157,13 +157,6 @@ a:hover { color: var(--blue-hover); }
     object-fit: cover;
 }
 
-/* 元画像の右上に素材由来の「Made with AI」表示があるため、左下を基点に拡大して隠す
-   （本番 landing.css と同じ処理） */
-.photo-before img {
-    transform: scale(1.12);
-    transform-origin: left bottom;
-}
-
 /* ---------- 見出し・本文 ---------- */
 h1, h2, h3 {
     line-height: 1.4;
@@ -457,11 +450,11 @@ h1, h2, h3 {
     color: var(--ink-muted);
 }
 
-#example-photo .photo { aspect-ratio: 4 / 5; }
+#example-photo .photo { aspect-ratio: 4 / 3; }
 
-/* 動画の例の枠。縦長(スマホ撮影)の動画を想定して 4:5 で切り取る。横長の動画にしたときは 16 / 9 などに変える */
+/* 動画の例の枠。キーウィの例は横長（16:9）なので、切り取らずに収まる比にする */
 .example-video-frame {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 16 / 9;
     background: var(--surface);
 }
 
