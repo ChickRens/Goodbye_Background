@@ -874,8 +874,7 @@
     }
 }
 
-/* 書き出しのメーターの上を走るキーウィ。--kiwi-x（0〜1）は page.js が決める。
-   left = x × (メーターの幅 − キーウィの幅) なので、0〜1 の間はメーターの外に出ない */
+/* 書き出しのメーターの上で、その場で走るキーウィ。進み具合は追わず、メーターの真ん中に立つ */
 .vmeter-track {
     position: relative;
     padding-top: 34px; /* キーウィ（幅 44px で高さ約 35px）が立つぶん */
@@ -884,18 +883,12 @@
 .vmeter-kiwi {
     position: absolute;
     bottom: 4px;
-    left: calc(var(--kiwi-x, 0) * (100% - 44px));
+    left: 50%;
     width: 44px;
+    margin-left: -22px; /* 幅の半分。メーターの真ん中に置く */
     pointer-events: none;
-    transition: left 0.5s linear;
 }
 
 .vmeter-kiwi[hidden] {
     display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .vmeter-kiwi {
-        transition: none;
-    }
 }

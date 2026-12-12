@@ -25,7 +25,7 @@
   import { toNormalized, applyMaskAlpha } from './preview.js?v=1.7.0';
   import { MAX_FRAMES, canAddFrame, buildPrompts, allFramesReady, formatFrameTime } from './frames.js?v=1.7.0';
   import { planTrim, toJobTime } from './trim.js?v=1.7.0';
-  import { phaseMessage, meterX } from './messages.js?v=1.7.0';
+  import { phaseMessage } from './messages.js?v=1.7.0';
 
   // 切り出しの計算用の偽のトラック（trim.js の parseMovie が返す形のうち、planTrim が使う所だけ）
   function fakeTrack(n, timescale, duration, { ctts = 0, mediaTime = 0, syncEvery = 1 } = {}) {
@@ -112,9 +112,6 @@
       '準備中（GPU が混み合っています。2分05秒 経過・最大 10 分。失敗したら回数は戻ります）',
     ],
     ['phaseMessage(経過を渡さない呼び出しは今までどおり)', () => phaseMessage('tracking', 0.42), '処理中 42%'],
-    ['meterX は割合をそのまま', () => meterX(0.37), 0.37],
-    ['meterX は 0〜1 に丸める', () => [meterX(-0.2), meterX(1.4)], [0, 1]],
-    ['meterX は割合が分からないとき null', () => [meterX(null), meterX(undefined), meterX(NaN)], [null, null, null]],
     ['formatFrameTime(範囲の開始からの時刻)', () => [formatFrameTime(1000, 1000), formatFrameTime(4300, 1000), formatFrameTime(73440, 1000)], ['0:00.0', '0:03.3', '1:12.4']],
   ];
 

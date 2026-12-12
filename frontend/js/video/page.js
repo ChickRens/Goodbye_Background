@@ -31,7 +31,6 @@ import { pollJob } from './job.js?v=1.7.0';
 import {
   apiErrorMessage,
   failureMessage,
-  meterX,
   phaseMessage,
   refundMessage,
   remainingMessage,
@@ -629,13 +628,11 @@ const meterKiwi = mountKiwi(el.jobKiwiEl, {
 // phase がキーウィを走らせる書き出しの間（queued〜finishing）か。done・failed・lost などは止める
 const EXPORT_PHASES = new Set(['queued', 'downloading', 'tracking', 'finishing']);
 
-/** メーター上のキーウィを phase と割合に合わせる。tracking は割合の位置、それ以外はメーターの左端でその場で走る */
-function showMeterKiwi(phase, progress) {
+/** メーターの上のキーウィを phase に合わせる。書き出しの間はその場で走り（進み具合は追わない）、それ以外は隠す */
+function showMeterKiwi(phase) {
   const running = EXPORT_PHASES.has(phase);
   meterKiwi.setPose(running ? 'run' : 'stand');
   el.jobKiwiEl.hidden = !running;
-  const x = phase === 'tracking' ? meterX(progress) : null;
-  el.jobKiwiEl.style.setProperty('--kiwi-x', String(x ?? 0));
 }
 
 function showPhase(phase, progress) {
@@ -644,7 +641,7 @@ function showPhase(phase, progress) {
   else state.queuedSince = null;
   const queuedMs = state.queuedSince === null ? 0 : Date.now() - state.queuedSince;
   el.jobStatus.textContent = phaseMessage(phase, progress, queuedMs);
-  showMeterKiwi(phase, progress);
+  showMeterKiwi(phase);
   // メーター: 処理の割合が分かる間(tracking)は値を出す。分からない間（準備中・ダウンロード・仕上げ）は
   // value を外して、動き続けるメーター（ブラウザ標準の「進行中」表示）にする
   if (phase === 'tracking') {
@@ -695,7 +692,7 @@ function showLost() {
   state.finished = true;
   updateSelectAvailability();
   el.jobWait.hidden = true;
-  showMeterKiwi('lost', null);
+  showMeterKiwi('lost');
   el.resultTitle.textContent = 'やり直してください';
   el.jobStatus.textContent = '';
   el.jobProgress.hidden = true;
