@@ -17,3 +17,5 @@ __pycache__/
 *.zip
 /bad.json
 /frontend_legacy
+# ブレインストーミングの見た目の案（使い捨て）
+/.superpowers/
