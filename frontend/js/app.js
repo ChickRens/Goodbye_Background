@@ -28,6 +28,7 @@ const editor = initEditor({
     redoBtn: document.getElementById('redo-btn'),
     saveBtn: document.getElementById('save-btn'),
     statusEl: document.getElementById('edit-status'),
+    kiwiEl: document.getElementById('edit-kiwi'),
     emptyHintEl: document.getElementById('empty-hint'),
     editorSectionEl: document.getElementById('editor'),
   },

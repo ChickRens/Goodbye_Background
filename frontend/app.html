@@ -64,6 +64,8 @@
   <section id="editor" class="editor" hidden>
     <div class="edit-canvas-wrap">
       <!-- 画像の上端に重ねて出す案内・処理状況。空のときは非表示(CSS の :empty) -->
+      <!-- 待ち時間のキーウィ（飾り）。帯の左端に重ねる。.edit-status の中に入れると :empty が効かなくなるので外に置く -->
+      <span id="edit-kiwi" class="edit-kiwi kiwi" aria-hidden="true" hidden></span>
       <p id="edit-status" class="edit-status" role="status" aria-live="polite"></p>
       <canvas id="edit-canvas" role="img" aria-label="切り抜き編集中の画像。タップした位置を残す／消す対象として指定できます"></canvas>
     </div>
