@@ -4,7 +4,7 @@
 //   favicon … キーウィの頭だけのアイコン一式（favicon.ico・assets/favicon-{48,192}.png・apple-touch-icon.png・video-favicon.png）
 // 自分で静的サーバー（リポジトリ直下を配信）を立て、Playwright の chromium のページで
 // frontend/js/kiwi.js と scripts/kiwi/forest.js を import して SVG を作り、PNG に描く。
-// 乱数は使わないので、同じコマンドはバイト単位で同じ PNG を書き出す。
+// 乱数は種を固定したもの（forest.js）だけなので、同じコマンドはバイト単位で同じ PNG を書き出す。
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';

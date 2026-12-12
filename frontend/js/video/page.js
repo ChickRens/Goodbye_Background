@@ -601,7 +601,10 @@ function beginPolling(phase) {
   el.jobWait.hidden = false;
   el.resultTitle.textContent = '切り抜いています';
   if (phase) showPhase(phase, null);
-  else el.jobStatus.textContent = '送信の結果を確かめています…';
+  else {
+    el.jobStatus.textContent = '送信の結果を確かめています…';
+    showMeterKiwi('queued'); // 1 本目でも 2 本目以降でも、確かめている間は走らせておく
+  }
   if (state.poller) state.poller.stop();
   state.poller = pollJob(state.job.jobId, (job) => {
     if (gen === generation) handleJobUpdate(job);
