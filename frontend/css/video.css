@@ -817,6 +817,13 @@
         max-height: calc(100dvh - 140px);
     }
 
+    /* 結果の動画の上にキーウィが出ている間は、キーウィの行（140px のキーウィ + 余白）の分だけ動画を低くする。
+       そうしないと、ステージ（overflow: hidden）の下から動画とそのコントローラーがはみ出す。
+       キーウィの高さ（.vmeter-kiwi の 140px）を変えるときはここも合わせる */
+    .vstage-result:has(.vmeter-kiwi:not([hidden])) .vplayer {
+        max-height: calc(100dvh - 140px - 150px);
+    }
+
     .vselect {
         max-width: 640px;
         min-height: 360px;
