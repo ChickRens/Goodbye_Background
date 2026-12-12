@@ -6,7 +6,6 @@
 /.env
 /database
 /.rustc_info.json
-/frontend/assets
 /worker/.venv
 /worker/models
 /worker/.pytest_cache
@@ -17,5 +16,6 @@ __pycache__/
 *.zip
 /bad.json
 /frontend_legacy
+/ads
 # ブレインストーミングの見た目の案（使い捨て）
 /.superpowers/
