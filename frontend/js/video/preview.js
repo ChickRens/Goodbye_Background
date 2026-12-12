@@ -22,10 +22,6 @@ import { setVideoPreviewFrame, previewVideoMask } from '../api.js?v=1.7.0';
 import { createCanvasController } from '../canvas.js?v=1.7.0';
 import { mountKiwi } from '../kiwi.js?v=1.7.0';
 
-function pageGround() {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 /** 動画ジョブに送れる点の上限（サーバーの MAX_POINTS と同じ値） */
 export const MAX_POINTS = 8;
 
@@ -211,17 +207,14 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
   }
 
   /** tone: 'ready' のときだけ「準備ができた」案内として目立たせる（css/video.css の .edit-status[data-tone]） */
-  // 地（ページの背景）の上に出るので、影の色は端末のライト／ダークに合わせる（home.js と同じ）。mountKiwi は 1 回だけ
-  const kiwi = kiwiEl ? mountKiwi(kiwiEl, { pose: 'stand', ground: pageGround() }) : null;
+  // 準備中のキーウィは暗い重ね表示（.vprepare）の上に出るので、影はいつも dark。mountKiwi は 1 回だけ。
+  // 重ね表示は data-state="preparing" の間だけ出るので、出し消しは CSS に任せ、ここでは走る／立つだけ決める
+  const kiwi = kiwiEl ? mountKiwi(kiwiEl, { pose: 'stand', ground: 'dark' }) : null;
 
-  // kiwi: true のときだけ文言の上でキーウィを走らせる（フレームの準備の待ち時間）
+  // kiwi: true のときだけキーウィを走らせる（フレームの準備の待ち時間）
   function setStatus(text, tone = null, { kiwi: withKiwi = false } = {}) {
     statusEl.textContent = text;
-    if (kiwi) {
-      const show = withKiwi && !!text;
-      kiwiEl.hidden = !show;
-      kiwi.setPose(show ? 'run' : 'stand');
-    }
+    if (kiwi) kiwi.setPose(withKiwi && !!text ? 'run' : 'stand');
     if (tone) statusEl.dataset.tone = tone;
     else delete statusEl.dataset.tone;
   }
@@ -380,7 +373,7 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
       return await call();
     } catch (err) {
       if (err.code !== 'PREVIEW_FRAME_NOT_FOUND' || gen !== generation) throw err;
-      setStatus('プレビューを準備し直しています…', null, { kiwi: true });
+      setStatus('プレビューを準備し直しています…'); // 重ね表示は出ない（この間もタップはできる）ので、キーウィは走らせない
       await registerFrame(gen);
       if (gen !== generation) throw err;
       setStatus('切り抜きを計算中…');

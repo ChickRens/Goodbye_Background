@@ -43,7 +43,7 @@ export function createFrameSet({ tabsEl, panelsEl, panelTemplate, modeSwitchEl, 
       undoBtn,
       redoBtn,
       statusEl: panel.querySelector('.edit-status'),
-      kiwiEl: panel.querySelector('.frame-kiwi'),
+      kiwiEl: panel.querySelector('.vprepare-kiwi'),
       // 見た目のクラス名に頼らないよう、専用の目印で探す（video.html のテンプレート）
       warningEl: panel.querySelector('[data-frame-warning]'),
       onChange: () => {

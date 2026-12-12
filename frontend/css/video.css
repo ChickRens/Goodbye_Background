@@ -367,6 +367,12 @@
     display: flex;
 }
 
+/* 準備中のキーウィ（飾り）。昔の回る丸があった場所に置く。重ねる面はライト／ダークとも暗いので、影は ground: 'dark' */
+.vprepare-kiwi {
+    display: block;
+    width: 84px;
+}
+
 .vprepare-text {
     font-size: 1rem;
     font-weight: 700;
@@ -457,20 +463,7 @@
     text-align: center;
 }
 
-.vwait-spinner {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 4px solid var(--blue-soft);
-    border-top-color: var(--primary);
-    animation: vspin 0.9s linear infinite;
-}
-
-@keyframes vspin {
-    to { transform: rotate(360deg); }
-}
-
-/* 切り抜き中のメーター（回る丸と一緒に出す） */
+/* 切り抜き中のメーター（走るキーウィと一緒に出す） */
 .vmeter {
     width: min(100%, 360px);
     display: grid;
@@ -876,27 +869,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .vwait-spinner {
-        animation: none;
-        border-top-color: var(--primary);
-    }
-
     .vselect {
         transition: none;
     }
-}
-
-/* 待ち時間のキーウィ（フレームの準備中）。style.css の .edit-kiwi は画像アプリの帯に重ねる絶対配置なので、
-   動画では状態の文言の上に普通に置く */
-.frame-panel .frame-kiwi {
-    position: static;
-    display: block;
-    margin: 0 auto;
-    width: 44px;
-}
-
-.frame-panel .frame-kiwi[hidden] {
-    display: none;
 }
 
 /* 書き出しのメーターの上を走るキーウィ。--kiwi-x（0〜1）は page.js が決める。

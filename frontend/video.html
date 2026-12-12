@@ -93,13 +93,12 @@
               <canvas role="img" aria-label="点を打つフレーム。タップした位置を残す／消す対象として指定できます"></canvas>
               <!-- 準備中だけフレームの上に重ねる。読み上げは下の .edit-status（role="status"）が担う -->
               <div class="vprepare" aria-hidden="true">
-                <span class="vwait-spinner"></span>
+                <!-- 待ち時間のキーウィ（飾り）。js/video/preview.js が mount し、「準備中」の文言のときだけ走らせる -->
+                <span class="vprepare-kiwi kiwi"></span>
                 <span class="vprepare-text">切り抜きの準備中…</span>
                 <span class="vprepare-sub">数秒かかります。終わるとタップできるようになります</span>
               </div>
             </div>
-            <!-- 待ち時間のキーウィ（飾り）。js/video/preview.js が「準備中」の文言のときだけ出す -->
-            <span class="edit-kiwi frame-kiwi kiwi" aria-hidden="true" hidden></span>
             <p class="edit-status" role="status" aria-live="polite"></p>
             <p class="valert" data-frame-warning role="alert" hidden>この点では切り抜く対象が見つかりませんでした。このまま送ると失敗するので、残したい物の真ん中をタップし直してください。</p>
           </div>
@@ -120,7 +119,6 @@
       <!-- 完成 -->
       <div class="vstage-item vstage-result" data-views="result">
         <div id="job-wait" class="vwait">
-          <span class="vwait-spinner" aria-hidden="true"></span>
           <!-- 処理の割合が分かる間(tracking)は値を、分からない間（準備中など）は値なしの動き続けるメーターを出す -->
           <div class="vmeter">
             <div class="vmeter-track">
