@@ -886,3 +886,12 @@
 .vmeter-kiwi[hidden] {
     display: none;
 }
+
+/* PC の幅（上の 2 カラムと同じ 900px〜）では待ち時間のキーウィを 140px にする（広いステージで小さく見えるため。
+   スマホは 84px のまま）。.vprepare-kiwi（準備中）も同じ幅。基本の指定より後ろに置かないと負ける */
+@media (min-width: 900px) {
+    .vmeter-kiwi,
+    .vprepare-kiwi {
+        width: 140px;
+    }
+}
