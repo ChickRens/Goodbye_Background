@@ -1,5 +1,6 @@
 // キーウィの例の書き出し。リポジトリ直下で `node scripts/kiwi/render.mjs <mode>` と動かす。
-//   photo … 写真の例「切り抜く前」1200×900 の PNG → frontend/assets/kiwi-example-before.png
+//   photo   … 写真の例「切り抜く前」1200×900 の PNG → frontend/assets/kiwi-example-before.png
+//   favicon … キーウィの頭だけのアイコン一式（favicon.ico・assets/favicon-{48,192}.png・apple-touch-icon.png・video-favicon.png）
 // 自分で静的サーバー（リポジトリ直下を配信）を立て、Playwright の chromium のページで
 // frontend/js/kiwi.js と scripts/kiwi/forest.js を import して SVG を作り、PNG に描く。
 // 乱数は使わないので、同じコマンドはバイト単位で同じ PNG を書き出す。
@@ -56,11 +57,15 @@ async function withPage(fn) {
 }
 
 // 共通: SVG の文字列を width×height の PNG にして out に書く
-async function svgToPng(page, svg, width, height, out) {
+async function svgToPng(page, svg, width, height, out, { transparent = false } = {}) {
   await page.setViewportSize({ width, height });
-  await page.evaluate((s) => { document.body.innerHTML = s; }, svg);
+  await page.evaluate(([s, t]) => {
+    document.documentElement.style.background = t ? 'transparent' : '#fff';
+    document.body.style.background = t ? 'transparent' : '#fff';
+    document.body.innerHTML = s;
+  }, [svg, transparent]);
   const el = await page.$('body > svg');
-  await el.screenshot({ path: out, omitBackground: false, animations: 'disabled' });
+  await el.screenshot({ path: out, omitBackground: transparent, animations: 'disabled' });
 }
 
 // ページの中で、kiwi.js と forest.js を import して 1 枚の SVG を作る（mode ごとに組み立て方を変える）
@@ -98,7 +103,53 @@ async function renderPhoto() {
   console.log(`wrote ${path.relative(ROOT, out)} (${W}x${H})`);
 }
 
-const MODES = { photo: renderPhoto };
+// ---- ファビコン ----
+// 頭だけの SVG。数値は frontend/js/kiwi.js の立ち姿と同じ（頭の丸・白目・黒目・ハイライト・くちばし）。
+// 切り出す正方形はくちばしの先（x≈326.6）まで入る範囲。継ぎ目（seam）は体との境目なので描かない
+const HEAD_BOX = { x: 183, y: 33.4, size: 148 };
+const HEAD_PARTS = [
+  '<circle cx="227.2" cy="101.8" r="40" fill="hsl(194 100% 68%)"/>',
+  '<path d="M256.1 119.8 L323.1 149.5 L262.4 108.5 Z" fill="hsl(32 100% 66%)" stroke="hsl(32 100% 66%)" stroke-width="7" stroke-linejoin="round"/>',
+  '<circle cx="237.2" cy="97" r="12" fill="hsl(0 0% 100%)"/>',
+  '<circle cx="240.4" cy="97.8" r="7.2" fill="hsl(0 0% 29%)"/>',
+  '<circle cx="242.8" cy="94.6" r="2.5" fill="hsl(0 0% 100%)"/>',
+].join('');
+// 動画用の再生マーク（角の丸い三角）。頭の右下に置く
+const PLAY_MARK = '<path d="M286 153 L286 179 L308 166 Z" fill="hsl(32 100% 50%)" stroke="hsl(32 100% 50%)" stroke-width="8" stroke-linejoin="round"/>';
+
+// size×size の SVG。bg を渡すと明るい角丸の四角を敷き、頭はその中に pad（割合）の余白を空けて置く
+function headIconSvg(size, { play = false, bg = null, pad = 0 } = {}) {
+  const b = HEAD_BOX;
+  const k = size * (1 - 2 * pad) / b.size;
+  const ox = size * pad - b.x * k, oy = size * pad - b.y * k;
+  const back = bg ? `<rect width="${size}" height="${size}" rx="${size * 0.22}" fill="${bg}"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${back}<g transform="translate(${ox} ${oy}) scale(${k})">${HEAD_PARTS}${play ? PLAY_MARK : ''}</g></svg>`;
+}
+
+async function renderFavicon() {
+  const assets = path.join(ROOT, 'frontend/assets');
+  const jobs = [
+    [headIconSvg(16), 16, 'favicon-16.png'],
+    [headIconSvg(32), 32, 'favicon-32.png'],
+    [headIconSvg(48), 48, 'favicon-48.png', assets],
+    [headIconSvg(192), 192, 'favicon-192.png', assets],
+    [headIconSvg(180, { bg: 'hsl(214 100% 95%)', pad: 0.1 }), 180, 'apple-touch-icon.png', assets],
+    [headIconSvg(32, { play: true }), 32, 'video-favicon.png', path.join(ROOT, 'frontend')],
+  ];
+  const tmp = await fs.mkdtemp(path.join((await import('node:os')).tmpdir(), 'kiwi-favicon-'));
+  await withPage(async (page) => {
+    for (const [svg, size, name, dir] of jobs) {
+      const out = path.join(dir ?? tmp, name);
+      await svgToPng(page, svg, size, size, out, { transparent: true });
+    }
+  });
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('convert', ['16', '32', '48'].map((n) => n === '48' ? path.join(assets, 'favicon-48.png') : path.join(tmp, `favicon-${n}.png`)).concat(path.join(ROOT, 'frontend/favicon.ico')));
+  await fs.rm(tmp, { recursive: true });
+  console.log('wrote favicon.ico, favicon-48/192.png, apple-touch-icon.png, video-favicon.png');
+}
+
+const MODES = { photo: renderPhoto, favicon: renderFavicon };
 const mode = process.argv[2];
 if (!MODES[mode]) {
   console.error(`使い方: node scripts/kiwi/render.mjs <${Object.keys(MODES).join('|')}>`);
