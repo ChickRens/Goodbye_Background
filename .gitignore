@@ -13,6 +13,8 @@ __pycache__/
 /measure_out
 *.mov
 *.mp4
+# キーウィの例の動画だけは git に入れる（1 本 2MB まで）
+!/frontend/assets/kiwi-example-*.mp4
 *.zip
 /bad.json
 /frontend_legacy

@@ -51,7 +51,7 @@ js/
     job.js       ジョブの状態のポーリング(pollJob)
     messages.js  失敗コード・状態・エラーコード → 日本語の文言
     selftest.html 純粋な関数(clampRange / toNormalized / applyMaskAlpha)の自己テスト。ブラウザで開いて確かめる
-assets/        画像
+assets/        画像（git で管理。動画はキーウィの例だけ置く: kiwi-example-*.mp4・1 本 2MB まで）
   info.svg / warning.svg / danger.svg / success.svg / X.svg … トースト用アイコン
   before.png / after1.png … ホーム画面の「写真」の切り抜きの例
     （拡張子は`.png`前提。透過を見せたいのでPNG推奨。after2/after3 は v1.5 では未使用）
