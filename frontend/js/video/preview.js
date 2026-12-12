@@ -18,9 +18,9 @@
  * 座標: canvas の解像度はフレーム画像の実ピクセルなので、タップ点はフレームの座標で届く。
  * 動画ジョブには toNormalized で 0〜1 にして送る（仕様 §3。既存の 3 つの座標系とは混ざらない）。
  */
-import { setVideoPreviewFrame, previewVideoMask } from '../api.js?v=1.6.2';
-import { createCanvasController } from '../canvas.js?v=1.6.2';
-import { mountKiwi } from '../kiwi.js?v=1.6.2';
+import { setVideoPreviewFrame, previewVideoMask } from '../api.js?v=1.7.0';
+import { createCanvasController } from '../canvas.js?v=1.7.0';
+import { mountKiwi } from '../kiwi.js?v=1.7.0';
 
 function pageGround() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

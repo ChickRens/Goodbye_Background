@@ -65,6 +65,9 @@ analytics/           利用ログ（usage_tracking）と流入元（visit_tracki
 common/              エラー定義マクロ（leaf_error! / leaf_detail_error! / parent_error!）
 ```
 
+マスコットのキーウィはフロントの `frontend/js/kiwi.js`（設計は `frontend/README.md`「キーウィ」）。
+例の画像・ファビコンは `scripts/kiwi/` のスクリプトで書き出し、`frontend/assets/` に置いて git で管理する。
+
 ## 設計の約束事（コードを変更するときに守ること）
 
 - **レイヤー**: handler → `App`（wiring.rs）→ UseCase → Service → Repository/Storage/Generator。

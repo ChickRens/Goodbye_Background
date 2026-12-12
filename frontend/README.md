@@ -27,6 +27,7 @@ css/
   style.css            アプリ本体(app.html)のレイアウト・コンポーネントのスタイル
   site.css             ホーム画面(index.html)とプライバシーポリシー(privacy.html)のスタイル
   video.css            動画の切り抜きページ(video.html)専用のスタイル（style.css の後に読む）
+  kiwi.css             キーウィ（マスコット）の置き場の共通の見た目（後述「キーウィ」）
   kind-switch.css      ヘッダーの「写真｜動画」の切り替えと、お問い合わせのリンク（全ページ共通）
 js/
   app.js       アプリ本体のエントリーポイント。strip.jsとeditor.jsを束ねるだけ
@@ -40,6 +41,8 @@ js/
   canvas.js    canvas描画（画像・市松模様・ポイントマーカー）
   toast.js     エラー等の通知カード
   home.js      ホーム画面(index.html)の選択エリア（写真 → app.html / 動画 → video.html。handoff.js に保存して移動）と、切り抜きの例の動画
+  kiwi.js      キーウィ（マスコット）の絵と走り。ホーム・ロード中・動画の書き出しのメーターで使う（後述「キーウィ」）
+  kiwi_selftest.html  kiwi.js の自己テスト（selftest.html と同じ形。ブラウザで開いて確かめる）
   handoff.js   ホーム画面で選んだ写真・動画を、それぞれの画面へ渡すための一時置き場（IndexedDB）
   persist.js   リロードしても写真と編集状態を残す（IndexedDB。後述）
   video/       動画の切り抜きページ(video.html)専用（後述「動画の切り抜き」）
@@ -63,10 +66,10 @@ assets/        画像（git で管理。動画はキーウィの例だけ置く:
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
 
-CSS・JS は `css/site.css?v=1.6.2` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
+CSS・JS は `css/site.css?v=1.7.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
 JS どうしの `import` のすべて）。ブラウザが古い CSS/JS を使い続けて、新旧のファイルが混ざった状態で
 表示されるのを防ぐため。**CSS や JS を変更して配信し直すときは、全ファイルの `?v=` を同じ新しい番号に
-置き換えること**（例: `grep -rl "?v=1.6.2" . | xargs sed -i 's/?v=1.6.2/?v=1.6.3/g'`）。
+置き換えること**（例: `grep -rl "?v=1.7.0" . | xargs sed -i 's/?v=1.7.0/?v=1.7.1/g'`）。
 JS の `import` で番号がそろっていないと、同じファイルが別物として2回読み込まれるので必ず全部そろえる。
 
 ## リロードしても写真を消さない（js/persist.js）
@@ -514,6 +517,34 @@ UUID v4 を組み立てる。
 - 元画像(`before.png`)の右上に素材由来の「Made with AI」表示があるため、`.photo-before img` で
   左下を基点に1.12倍に拡大して右上の角を枠の外へ押し出している（画像ファイル自体は変更しない）。
 - 「ここにドラッグ＆ドロップもできます」はマウス操作の端末（`hover: hover` かつ `pointer: fine`）でだけ表示する。
+
+## キーウィ（js/kiwi.js / css/kiwi.css）
+
+しゃべらないマスコット。絵（SVG）と走りの計算は純粋関数で、画面で動かすのが `mountKiwi`。
+飾りなので `aria-hidden="true"`、読み上げは今の `role="status"` の文言のまま。文言は変えない。
+
+- `KIWI_RUN` / `KIWI_VIEWBOX` … 走りの定数と SVG の viewBox
+- `kiwiPose` … 時刻 → 部品の位置（純粋関数）
+- `kiwiSvg({pose, t, facing, ground, id})` … SVG 文字列
+- `mountKiwi(container, {pose, facing, ground})` → `{ setPose, destroy }` … 画面で動かす。
+  **1 つの置き場に 1 回だけ呼び**、置き場が消えるとき（状態表示が切り替わるとき）に必ず `destroy()` する。
+  画面の外・タブが裏の間は `requestAnimationFrame` を止め、戻ると続きから動く。
+  `prefers-reduced-motion: reduce` では走らせず、立ち姿で止める（まばたきもしない）
+- 色は `kiwi.js` の中で持つ（`tokens.css` には入れない。ダークモードでも同じ色。地面の影だけ地の色に合わせる）
+
+| 場所 | 出す | 出さない |
+|---|---|---|
+| ホーム（`#start-kiwi`） | 開始の箱の上に立つ。ファイルを選ぶと走って去る | |
+| 写真の編集（`.edit-kiwi`） | 画像を読み込み中… / 保存用の画像を作成中… / ダウンロード準備中… / 時間が経ったため、写真を送り直しています… | 切り抜き中… / 切り抜きを更新中… |
+| 動画のプレビュー（フレームごとの枠） | 切り抜きの準備中です… / プレビューを準備し直しています… | 切り抜きを計算中… |
+| 動画の書き出しのメーター（`.vmeter-kiwi`） | 追跡中は進み具合（0〜1 に丸める）の位置へ動く。それ以外はその場で走る | |
+
+`kiwi_selftest.html` は ES モジュールなので `file://` では開けない。
+`python3 -m http.server 8123 -d frontend` で配信して開き、`#summary` の `data-failures` が 0 であることを見る。
+
+例の画像・ファビコンは同じ `kiwi.js` をブラウザで開くスクリプト（`scripts/kiwi/`、Node + Playwright）で書き出す
+（`node scripts/kiwi/render.mjs photo` → `assets/kiwi-example-before.png`、`favicon` → ファビコン一式）。
+書き出した `assets/` は git で管理する。
 
 ## 検索エンジン対策（SEO / Bing・Edge検索）
 

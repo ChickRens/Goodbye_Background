@@ -7,7 +7,7 @@
  * utm_source が無いときは何もしない。サーバー側で値を整えて visit_records に入れる（src/analytics/visit_tracking/）。
  * 集計は scripts/utm_report_{postgres,sqlite}.sql。
  */
-import { postVisit } from './api.js?v=1.6.2';
+import { postVisit } from './api.js?v=1.7.0';
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
 
