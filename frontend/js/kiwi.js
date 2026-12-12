@@ -1,0 +1,140 @@
+// キーウィのマスコット: 絵（SVG）と走りの計算（時刻 → 部品の位置）。
+// ここは純粋関数だけ（DOM を触らない）。画面で動かす mountKiwi は同じファイルの後のタスクで足す。
+// 色は tokens.css に入れない（ダークモードでも同じ色）。影だけは地の色に合わせて ground で切り替える。
+
+// 走りの値（オーナーが走り方ラボで決めたもの）
+export const KIWI_RUN = Object.freeze({
+  cycle: 0.42, bounce: 7, squash: 1, lean: 11, rock: 1, headBob: 4, headLag: 25, tailWag: 7,
+  stride: 54, lift: 24, toe: 16, dust: true, shadowOn: true, blink: true,
+});
+
+// その場で描くときの表示範囲（立ち姿・走りとも同じ。足元の影と土ぼこりまで入る）
+export const KIWI_VIEWBOX = '20 20 340 270';
+
+const C = {
+  body: 'hsl(194 100% 68%)', streak: 'hsl(194 100% 78%)', seam: 'hsl(200 100% 61%)', orange: 'hsl(32 100% 66%)',
+  white: 'hsl(0 0% 100%)', pupil: 'hsl(0 0% 29%)', dust: 'hsl(40 100% 88%)',
+  shadowLight: 'hsl(214 100% 88%)', shadowDark: 'hsl(222 100% 12%)',
+};
+const BODY = { cx: 150, cy: 150, r: 77 };
+const HEAD = { cx: 227.2, cy: 101.8, r: 40 };
+const GROUND = 250; // 足の裏の高さ
+const PIVOT = [150, 227]; // つぶれ・前のめりの中心（体の下端）
+const HIPS = [122, 166]; // 足の付け根の x（奥の足・手前の足）
+const STAND_FEET = [{ x: 108.4, y: 240.6, rot: 0 }, { x: 164.4, y: 250.9, rot: 0 }];
+const DUST_LIFE = 0.42; // 土ぼこりが消えるまでの秒数
+const BLINK_PERIOD = 2.6;
+const BLINK_LEN = 0.14;
+
+// 小数 1 桁に丸める（SVG の文字列を短く、毎回同じにする）
+const f = (n) => Math.round(n * 10) / 10;
+
+function blinkAt(t, run) {
+  if (!run.blink) return 0;
+  const s = t % BLINK_PERIOD;
+  return s < BLINK_LEN ? Math.sin((s / BLINK_LEN) * Math.PI) : 0;
+}
+
+// 時刻 t 秒 → 各部品の位置。式は走り方ラボと同じ（オーナーはこの式で動きを決めたので変えない）
+export function kiwiPose(t, run = KIWI_RUN) {
+  const u = (t / run.cycle) * 2 * Math.PI; // 奥の足の位相。手前の足は +π
+  const up = Math.sin(u) ** 2; // 0 = 着地、1 = いちばん高い
+  const contact = Math.cos(u) ** 2; // 1 = 着地の瞬間
+  const lagU = u - (run.headLag / 100) * 1.6;
+  const sq = (run.squash / 100) * contact ** 6; // 着地でつぶれる
+  const st = (run.squash / 100) * 0.5 * up ** 2; // 跳んだときに少し伸びる
+  const feet = [0, 1].map((k) => {
+    const v = u + k * Math.PI;
+    const air = Math.max(0, Math.sin(v));
+    return {
+      x: HIPS[k] - (Math.cos(v) * run.stride) / 2, // 空中で前へ、接地中は後ろへ
+      y: GROUND - air * run.lift,
+      rot: -run.toe * Math.sin(2 * v) * (air > 0 ? 1 : 0.15),
+    };
+  });
+  return {
+    bodyY: -run.bounce * up,
+    sx: 1 + sq * 0.9 - st * 0.5,
+    sy: 1 - sq + st,
+    lean: run.lean + run.rock * Math.sin(u), // 2 歩で 1 往復
+    headY: run.headBob * Math.sin(2 * lagU),
+    headRot: (run.headBob / 3) * Math.sin(2 * lagU + 0.6),
+    tail: run.tailWag * Math.sin(2 * u - 1.8),
+    feet,
+    up,
+    blink: blinkAt(t, run),
+  };
+}
+
+// 立ち姿: 動きは全部 0、足は立ち姿の点。まばたきだけ時刻で動く
+function standPose(t, run) {
+  return {
+    bodyY: 0, sx: 1, sy: 1, lean: 0, headY: 0, headRot: 0, tail: 0,
+    feet: STAND_FEET, up: 0, blink: blinkAt(t, run),
+  };
+}
+
+// 目。b は閉じ具合 0〜1。b > 0.85 は閉じた目（> の形の線）
+function eyeSvg(b) {
+  const ex = 237.2, ey = 97;
+  if (b > 0.85) {
+    return `<path d="M${ex - 8} ${ey - 7} L${ex + 5} ${ey} L${ex - 8} ${ey + 7}" stroke="${C.pupil}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+  }
+  const sy = 1 - b;
+  return `<g transform="translate(0 ${f(ey * b)}) scale(1 ${f(sy * 100) / 100})"><circle cx="${ex}" cy="${ey}" r="12" fill="${C.white}"/><circle cx="${f(ex + 3.2)}" cy="${f(ey + 0.8)}" r="7.2" fill="${C.pupil}"/><circle cx="${f(ex + 5.6)}" cy="${f(ey - 2.4)}" r="2.5" fill="${C.white}"/></g>`;
+}
+
+// 着地の時刻（半周期ごと）から土ぼこりの粒を作る
+function dustSvg(t, run) {
+  if (!run.dust) return '';
+  const half = run.cycle / 2;
+  const last = Math.floor(t / half);
+  let out = '';
+  for (let k = last; k > last - 4; k--) {
+    const age = t - k * half;
+    if (age < 0 || age > DUST_LIFE) continue;
+    const p = age / DUST_LIFE;
+    const x = HIPS[k % 2 === 0 ? 1 : 0] - run.stride / 2 - 6;
+    const a = 0.85 * (1 - p);
+    for (const [dx, dy, r0] of [[0, 0, 5], [-10, -4, 4], [-4, -9, 3.5]]) {
+      out += `<circle cx="${f(x + dx - p * 26)}" cy="${f(GROUND - 3 + dy - p * 8)}" r="${f(r0 + p * 7)}" fill="${C.dust}" opacity="${f(a * 100) / 100}"/>`;
+    }
+  }
+  return out;
+}
+
+const shoe = (k, ft) =>
+  `<g data-part="foot${k}" transform="translate(${f(ft.x)} ${f(ft.y)}) rotate(${f(ft.rot)})"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
+
+// その時刻の姿の <svg> 文字列。pose: 'stand' | 'run'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
+// 部品の <g data-part="..."> の transform を毎フレーム書き換えて動かす（mountKiwi）。
+export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light' } = {}) {
+  const run = KIWI_RUN;
+  const running = pose === 'run';
+  const P = running ? kiwiPose(t, run) : standPose(t, run);
+  const upper = `translate(0 ${f(P.bodyY)}) rotate(${f(P.lean)} ${PIVOT[0]} ${PIVOT[1]}) translate(${PIVOT[0]} ${PIVOT[1]}) scale(${f(P.sx * 1000) / 1000} ${f(P.sy * 1000) / 1000}) translate(${-PIVOT[0]} ${-PIVOT[1]})`;
+  const head = `translate(0 ${f(P.headY)}) rotate(${f(P.headRot)} ${HEAD.cx} ${f(HEAD.cy + HEAD.r)})`;
+  const shadowFill = ground === 'dark' ? C.shadowDark : C.shadowLight;
+  const body = [
+    `<ellipse data-part="shadow" cx="150" cy="253" rx="${f(70 - 22 * P.up)}" ry="7" fill="${shadowFill}"${run.shadowOn ? '' : ' display="none"'}/>`,
+    `<g data-part="dust">${running ? dustSvg(t, run) : ''}</g>`,
+    shoe(0, P.feet[0]),
+    `<g data-part="upper" transform="${upper}">`,
+    `<g data-part="tail" transform="rotate(${f(P.tail)} 84 157)" fill="${C.body}"><circle cx="65.2" cy="156.7" r="13.5"/><circle cx="71.9" cy="137.8" r="10.8"/><circle cx="71.9" cy="175.6" r="10.8"/></g>`,
+    `<clipPath id="kiwi-clip-body"><circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}"/></clipPath>`,
+    `<circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}" fill="${C.body}"/>`,
+    `<g clip-path="url(#kiwi-clip-body)">`,
+    `<g stroke="${C.streak}" stroke-width="7" stroke-linecap="round" fill="none"><path d="M96.8 133.1 q26.3 -13.7 52.5 0"/><path d="M94.5 158.5 q31.6 -13.7 63.3 0"/><path d="M96.8 183.9 q26.3 -13.7 52.5 0"/></g>`,
+    `<g data-part="seam" transform="translate(0 ${f(P.headY)})"><circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="none" stroke="${C.seam}" stroke-width="6"/></g>`,
+    `</g>`,
+    `<g data-part="head" transform="${head}">`,
+    `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="${C.body}"/>`,
+    `<path d="M256.1 119.8 L323.1 149.5 L262.4 108.5 Z" fill="${C.orange}" stroke="${C.orange}" stroke-width="7" stroke-linejoin="round"/>`,
+    `<g data-part="eye">${eyeSvg(P.blink)}</g>`,
+    `</g>`,
+    `</g>`,
+    shoe(1, P.feet[1]),
+  ].join('');
+  const inner = facing === -1 ? `<g transform="translate(380 0) scale(-1 1)">${body}</g>` : body;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${KIWI_VIEWBOX}" aria-hidden="true" focusable="false">${inner}</svg>`;
+}
