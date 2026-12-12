@@ -1,5 +1,6 @@
 // キーウィの例の書き出し。リポジトリ直下で `node scripts/kiwi/render.mjs <mode>` と動かす。
 //   photo   … 写真の例「切り抜く前」1200×900 の PNG → frontend/assets/kiwi-example-before.png
+//   video   … 動画の例「切り抜く前」1280×720・30fps・5 秒の MP4 → frontend/assets/kiwi-example-before.mp4（ffmpeg が要る）
 //   favicon … キーウィの頭だけのアイコン一式（favicon.ico・assets/favicon-{48,192}.png・apple-touch-icon.png・video-favicon.png）
 // 自分で静的サーバー（リポジトリ直下を配信）を立て、Playwright の chromium のページで
 // frontend/js/kiwi.js と scripts/kiwi/forest.js を import して SVG を作り、PNG に描く。
@@ -149,7 +150,57 @@ async function renderFavicon() {
   console.log('wrote favicon.ico, favicon-48/192.png, apple-touch-icon.png, video-favicon.png');
 }
 
-const MODES = { photo: renderPhoto, favicon: renderFavicon };
+// ---- 動画 ----
+// 1 コマ目は体の中心が画面の左端（体の前半分・頭・くちばしが見える）、最後のコマはしっぽまで右端の外。等速で走り抜ける
+const VIDEO = { W: 1280, H: 720, fps: 30, frames: 150 };
+
+async function renderVideo() {
+  const { W, H, fps, frames } = VIDEO;
+  const out = path.join(ROOT, 'frontend/assets/kiwi-example-before.mp4');
+  const tmp = await fs.mkdtemp(path.join((await import('node:os')).tmpdir(), 'kiwi-video-'));
+  try {
+    await withPage(async (page) => {
+      // 森（奥・手前）は 1 回だけ作ってページに置き、キーウィの <g> だけ毎コマ入れ替える
+      await page.setViewportSize({ width: W, height: H });
+      await page.evaluate(async ({ W, H }) => {
+        const { forestSvg } = await import('/scripts/kiwi/forest.js');
+        const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+        document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+          + `<g>${inner(forestSvg({ width: W, height: H, layer: 'back' }))}</g><g id="kiwi-layer"></g>`
+          + `<g>${inner(forestSvg({ width: W, height: H, layer: 'front' }))}</g></svg>`;
+      }, { W, H });
+      const el = await page.$('body > svg');
+      for (let i = 0; i < frames; i++) {
+        await page.evaluate(async ({ i, W, H, fps, frames }) => {
+          const { kiwiSvg } = await import('/js/kiwi.js');
+          // 写真の例と同じ大きさ（表示範囲 340×270 を k 倍）。足の裏を森の足元の線 H×0.89 に合わせる
+          const k = (H / 900) * 2;
+          // 体の中心（キーウィの x=150）の画面上の位置: 0 → 1440（しっぽ x=52 が右端を越える所）を等速で
+          const cx = (1440 * i) / (frames - 1);
+          const x0 = cx - (150 - 20) * k;
+          const y0 = H * 0.89 - (250 - 20) * k;
+          document.getElementById('kiwi-layer').innerHTML = kiwiSvg({ pose: 'run', t: i / fps, facing: 1, ground: 'light' })
+            .replace('<svg ', `<svg x="${x0}" y="${y0}" width="${340 * k}" height="${270 * k}" `);
+        }, { i, W, H, fps, frames });
+        await el.screenshot({ path: path.join(tmp, `${String(i + 1).padStart(4, '0')}.png`), animations: 'disabled' });
+      }
+    });
+    const { execFileSync } = await import('node:child_process');
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(tmp, '%04d.png'),
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '28', '-threads', '1', '-movflags', '+faststart', out], { stdio: 'inherit' });
+    if (process.env.KIWI_FRAME_HASHES) {
+      const { createHash } = await import('node:crypto');
+      const lines = [];
+      for (const n of (await fs.readdir(tmp)).sort()) lines.push(`${createHash('sha256').update(await fs.readFile(path.join(tmp, n))).digest('hex')}  ${n}`);
+      await fs.writeFile(process.env.KIWI_FRAME_HASHES, lines.join('\n') + '\n');
+    }
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+  console.log(`wrote ${path.relative(ROOT, out)} (${W}x${H}, ${fps}fps, ${frames} frames)`);
+}
+
+const MODES = { photo: renderPhoto, video: renderVideo, favicon: renderFavicon };
 const mode = process.argv[2];
 if (!MODES[mode]) {
   console.error(`使い方: node scripts/kiwi/render.mjs <${Object.keys(MODES).join('|')}>`);
