@@ -42,6 +42,8 @@
     ['左向きは左右反転の transform が付く', () => kiwiSvg({ facing: -1 }).includes('scale(-1 1)'), true],
     ['土ぼこりは着地の直後だけ（t=0.05 で出て、着地から 0.42 秒を過ぎた粒は消える）', () => [kiwiSvg({ pose: 'run', t: 0.05 }).includes('hsl(40 100% 88%)'), kiwiSvg({ pose: 'stand', t: 0.05 }).includes('hsl(40 100% 88%)')], [true, false]],
     ['紺の地では影を暗い色に', () => [kiwiSvg({ ground: 'dark' }).includes('hsl(222 100% 12%)'), kiwiSvg().includes('hsl(214 100% 88%)')], [true, true]],
+    ['id を変えると clipPath の id も別になる（同じページに複数匹置ける）', () => [kiwiSvg({ id: 'a' }).includes('id="a-clip-body"'), kiwiSvg({ id: 'b' }).includes('id="b-clip-body"'), kiwiSvg({ id: 'a' }) === kiwiSvg({ id: 'b' })], [true, true, false]],
+    ['同じ id なら同じ文字列、clip-path の参照も同じ id', () => { const s = kiwiSvg({ id: 'a', pose: 'run', t: 1 }); return [s === kiwiSvg({ id: 'a', pose: 'run', t: 1 }), s.includes('url(#a-clip-body)')]; }, [true, true]],
   ];
 
   const list = document.getElementById('results');

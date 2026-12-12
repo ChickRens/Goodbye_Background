@@ -107,8 +107,10 @@ const shoe = (k, ft) =>
   `<g data-part="foot${k}" transform="translate(${f(ft.x)} ${f(ft.y)}) rotate(${f(ft.rot)})"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
 
 // その時刻の姿の <svg> 文字列。pose: 'stand' | 'run'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
+// id は SVG 内の id（clipPath）の接頭辞。1 ページに複数匹置くときは匹ごとに変える（同じ id が重なると、
+// 隠れた方を参照して切り抜きが外れることがある）。既定のままなら同じ時刻は同じ文字列になる。
 // 部品の <g data-part="..."> の transform を毎フレーム書き換えて動かす（mountKiwi）。
-export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light' } = {}) {
+export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light', id = 'kiwi' } = {}) {
   const run = KIWI_RUN;
   const running = pose === 'run';
   const P = running ? kiwiPose(t, run) : standPose(t, run);
@@ -121,9 +123,9 @@ export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light' } 
     shoe(0, P.feet[0]),
     `<g data-part="upper" transform="${upper}">`,
     `<g data-part="tail" transform="rotate(${f(P.tail)} 84 157)" fill="${C.body}"><circle cx="65.2" cy="156.7" r="13.5"/><circle cx="71.9" cy="137.8" r="10.8"/><circle cx="71.9" cy="175.6" r="10.8"/></g>`,
-    `<clipPath id="kiwi-clip-body"><circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}"/></clipPath>`,
+    `<clipPath id="${id}-clip-body"><circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}"/></clipPath>`,
     `<circle cx="${BODY.cx}" cy="${BODY.cy}" r="${BODY.r}" fill="${C.body}"/>`,
-    `<g clip-path="url(#kiwi-clip-body)">`,
+    `<g clip-path="url(#${id}-clip-body)">`,
     `<g stroke="${C.streak}" stroke-width="7" stroke-linecap="round" fill="none"><path d="M96.8 133.1 q26.3 -13.7 52.5 0"/><path d="M94.5 158.5 q31.6 -13.7 63.3 0"/><path d="M96.8 183.9 q26.3 -13.7 52.5 0"/></g>`,
     `<g data-part="seam" transform="translate(0 ${f(P.headY)})"><circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="none" stroke="${C.seam}" stroke-width="6"/></g>`,
     `</g>`,
