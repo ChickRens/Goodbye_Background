@@ -20,6 +20,11 @@
  */
 import { setVideoPreviewFrame, previewVideoMask } from '../api.js?v=1.6.2';
 import { createCanvasController } from '../canvas.js?v=1.6.2';
+import { mountKiwi } from '../kiwi.js?v=1.6.2';
+
+function pageGround() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 /** 動画ジョブに送れる点の上限（サーバーの MAX_POINTS と同じ値） */
 export const MAX_POINTS = 8;
@@ -132,7 +137,7 @@ function frameForUpload(frameBlob, frameImg) {
  * 複数フレームの点の指定（frame_set.js）では、フレームごとに 1 つ作り、モード切り替え・Undo・Redo のボタンは共有する。
  * 共有のボタンに反応し、その表示を更新するのは setActive(true) のもの（表示中のフレーム）だけ。
  */
-export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, statusEl, warningEl, onChange, onError }) {
+export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, statusEl, kiwiEl, warningEl, onChange, onError }) {
   const controller = createCanvasController(canvasEl, { onPointAdd: handlePointAdd });
 
   let generation = 0; // reset のたびに進める。前の動画の応答を捨てるため
@@ -206,8 +211,17 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
   }
 
   /** tone: 'ready' のときだけ「準備ができた」案内として目立たせる（css/video.css の .edit-status[data-tone]） */
-  function setStatus(text, tone = null) {
+  // 地（ページの背景）の上に出るので、影の色は端末のライト／ダークに合わせる（home.js と同じ）。mountKiwi は 1 回だけ
+  const kiwi = kiwiEl ? mountKiwi(kiwiEl, { pose: 'stand', ground: pageGround() }) : null;
+
+  // kiwi: true のときだけ文言の上でキーウィを走らせる（フレームの準備の待ち時間）
+  function setStatus(text, tone = null, { kiwi: withKiwi = false } = {}) {
     statusEl.textContent = text;
+    if (kiwi) {
+      const show = withKiwi && !!text;
+      kiwiEl.hidden = !show;
+      kiwi.setPose(show ? 'run' : 'stand');
+    }
     if (tone) statusEl.dataset.tone = tone;
     else delete statusEl.dataset.tone;
   }
@@ -257,7 +271,7 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
     registered = false;
     setPhase('preparing');
     sync();
-    setStatus('切り抜きの準備中です。終わるとタップできるようになります');
+    setStatus('切り抜きの準備中です。終わるとタップできるようになります', null, { kiwi: true });
     try {
       if (frameBlob !== newFrameBlob || !frameImg) {
         jobId = newJobId;
@@ -366,7 +380,7 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
       return await call();
     } catch (err) {
       if (err.code !== 'PREVIEW_FRAME_NOT_FOUND' || gen !== generation) throw err;
-      setStatus('プレビューを準備し直しています…');
+      setStatus('プレビューを準備し直しています…', null, { kiwi: true });
       await registerFrame(gen);
       if (gen !== generation) throw err;
       setStatus('切り抜きを計算中…');
@@ -438,6 +452,8 @@ export function createFramePreview({ canvasEl, modeSwitchEl, undoBtn, redoBtn, s
     lock,
     unlock,
     reset,
+    // パネルを捨てるとき。キーウィの IntersectionObserver などを外す
+    destroy: () => kiwi && kiwi.destroy(),
     videoPoints,
     canSend,
     objectMissing,

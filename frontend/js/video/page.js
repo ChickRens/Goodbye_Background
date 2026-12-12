@@ -31,11 +31,13 @@ import { pollJob } from './job.js?v=1.6.2';
 import {
   apiErrorMessage,
   failureMessage,
+  meterX,
   phaseMessage,
   refundMessage,
   remainingMessage,
   SERVER_RESTARTED_MESSAGE,
 } from './messages.js?v=1.6.2';
+import { mountKiwi } from '../kiwi.js?v=1.6.2';
 import { trackVisit } from '../visit.js?v=1.6.2';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
@@ -102,6 +104,7 @@ const el = {
   stepResult: $('step-result'),
   jobStatus: $('job-status'),
   jobProgress: $('job-progress'),
+  jobKiwiEl: $('job-kiwi'),
   jobFailure: $('job-failure'),
   jobDone: $('job-done'),
   resultVideo: $('result-video'),
@@ -617,12 +620,31 @@ function handleNotStarted() {
   updateSendButton();
 }
 
+// 書き出しのメーターの上を走るキーウィ。ページを開いたときに 1 回だけ mount する（画面に出ていない間は kiwi.js が止める）
+const meterKiwi = mountKiwi(el.jobKiwiEl, {
+  pose: 'stand',
+  ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+});
+
+// phase がキーウィを走らせる書き出しの間（queued〜finishing）か。done・failed・lost などは止める
+const EXPORT_PHASES = new Set(['queued', 'downloading', 'tracking', 'finishing']);
+
+/** メーター上のキーウィを phase と割合に合わせる。tracking は割合の位置、それ以外はメーターの左端でその場で走る */
+function showMeterKiwi(phase, progress) {
+  const running = EXPORT_PHASES.has(phase);
+  meterKiwi.setPose(running ? 'run' : 'stand');
+  el.jobKiwiEl.hidden = !running;
+  const x = phase === 'tracking' ? meterX(progress) : null;
+  el.jobKiwiEl.style.setProperty('--kiwi-x', String(x ?? 0));
+}
+
 function showPhase(phase, progress) {
   // 準備中になった時刻を覚えておき、経過時間を出す（GPU の起動が遅いとき、何分待っているか分かるように）
   if (phase === 'queued') state.queuedSince ??= Date.now();
   else state.queuedSince = null;
   const queuedMs = state.queuedSince === null ? 0 : Date.now() - state.queuedSince;
   el.jobStatus.textContent = phaseMessage(phase, progress, queuedMs);
+  showMeterKiwi(phase, progress);
   // メーター: 処理の割合が分かる間(tracking)は値を出す。分からない間（準備中・ダウンロード・仕上げ）は
   // value を外して、動き続けるメーター（ブラウザ標準の「進行中」表示）にする
   if (phase === 'tracking') {
@@ -673,6 +695,7 @@ function showLost() {
   state.finished = true;
   updateSelectAvailability();
   el.jobWait.hidden = true;
+  showMeterKiwi('lost', null);
   el.resultTitle.textContent = 'やり直してください';
   el.jobStatus.textContent = '';
   el.jobProgress.hidden = true;

@@ -98,6 +98,8 @@
                 <span class="vprepare-sub">数秒かかります。終わるとタップできるようになります</span>
               </div>
             </div>
+            <!-- 待ち時間のキーウィ（飾り）。js/video/preview.js が「準備中」の文言のときだけ出す -->
+            <span class="edit-kiwi frame-kiwi kiwi" aria-hidden="true" hidden></span>
             <p class="edit-status" role="status" aria-live="polite"></p>
             <p class="valert" data-frame-warning role="alert" hidden>この点では切り抜く対象が見つかりませんでした。このまま送ると失敗するので、残したい物の真ん中をタップし直してください。</p>
           </div>
@@ -121,7 +123,11 @@
           <span class="vwait-spinner" aria-hidden="true"></span>
           <!-- 処理の割合が分かる間(tracking)は値を、分からない間（準備中など）は値なしの動き続けるメーターを出す -->
           <div class="vmeter">
-            <progress id="job-progress" class="vmeter-bar" max="1" aria-label="切り抜きの進み具合"></progress>
+            <div class="vmeter-track">
+              <!-- メーターの上を走るキーウィ（飾り）。位置は js/video/page.js が left で決める -->
+              <span id="job-kiwi" class="vmeter-kiwi kiwi" aria-hidden="true"></span>
+              <progress id="job-progress" class="vmeter-bar" max="1" aria-label="切り抜きの進み具合"></progress>
+            </div>
             <span id="job-meter-label" class="vmeter-label"></span>
           </div>
           <p class="vwait-text">切り抜いています。このページを開いたままお待ちください</p>

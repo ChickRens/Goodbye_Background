@@ -59,6 +59,15 @@ export function phaseMessage(phase, progress, queuedMs = 0) {
   }
 }
 
+/**
+ * 書き出しのメーター上でキーウィが立つ位置（0〜1）。
+ * 割合が戻る・飛ぶ・無いことがあるので 0〜1 に丸める。割合が分からないとき（準備中など）は null = その場で走る
+ */
+export function meterX(progress) {
+  if (typeof progress !== 'number' || Number.isNaN(progress)) return null;
+  return Math.max(0, Math.min(1, progress));
+}
+
 /** API のエラーコード（{code}）→ 文言 */
 const API_ERROR_MESSAGES = {
   QUOTA_EXCEEDED: '今日の回数を使い切りました（1日3回まで）。明日また試してください',

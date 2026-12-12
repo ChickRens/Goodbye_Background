@@ -885,3 +885,42 @@
         transition: none;
     }
 }
+
+/* 待ち時間のキーウィ（フレームの準備中）。style.css の .edit-kiwi は画像アプリの帯に重ねる絶対配置なので、
+   動画では状態の文言の上に普通に置く */
+.frame-panel .frame-kiwi {
+    position: static;
+    display: block;
+    margin: 0 auto;
+    width: 44px;
+}
+
+.frame-panel .frame-kiwi[hidden] {
+    display: none;
+}
+
+/* 書き出しのメーターの上を走るキーウィ。--kiwi-x（0〜1）は page.js が決める。
+   left = x × (メーターの幅 − キーウィの幅) なので、0〜1 の間はメーターの外に出ない */
+.vmeter-track {
+    position: relative;
+    padding-top: 34px; /* キーウィ（幅 44px で高さ約 35px）が立つぶん */
+}
+
+.vmeter-kiwi {
+    position: absolute;
+    bottom: 4px;
+    left: calc(var(--kiwi-x, 0) * (100% - 44px));
+    width: 44px;
+    pointer-events: none;
+    transition: left 0.5s linear;
+}
+
+.vmeter-kiwi[hidden] {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vmeter-kiwi {
+        transition: none;
+    }
+}
