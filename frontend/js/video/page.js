@@ -622,20 +622,36 @@ function handleNotStarted() {
   updateSendButton();
 }
 
-// 書き出しのメーターの上を走るキーウィ。ページを開いたときに 1 回だけ mount する（画面に出ていない間は kiwi.js が止める）
+// 書き出しの結果を出すキーウィ。ページを開いたときに 1 回だけ mount する（画面に出ていない間は kiwi.js が止める）。
+// 書き出しの間はメーターの上でその場で走り、完成で跳ね、失敗・やり直してくださいでしょんぼりして立ったまま残る
 const meterKiwi = mountKiwi(el.jobKiwiEl, {
   pose: 'stand',
   ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
 });
 
-// phase がキーウィを走らせる書き出しの間（queued〜finishing）か。done・failed・lost などは止める
+// phase がキーウィを走らせる書き出しの間（queued〜finishing）か
 const EXPORT_PHASES = new Set(['queued', 'downloading', 'tracking', 'finishing']);
 
-/** メーターの上のキーウィを phase に合わせる。書き出しの間はその場で走り（進み具合は追わない）、それ以外は隠す */
+// 最後に扱った phase。同じ phase が続けて届いても（done はポーリングで何度も届く）動きをやり直さないために覚える
+let lastKiwiPhase; // undefined = まだ何も扱っていない（resetAll の null とは別。最初の resetAll でも隠す）
+
+/** 結果の上のキーウィを phase に合わせる。書き出しの間は走り、done は跳ね、failed・lost はしょんぼり、それ以外は隠す */
 function showMeterKiwi(phase) {
-  const running = EXPORT_PHASES.has(phase);
-  meterKiwi.setPose(running ? 'run' : 'stand');
-  el.jobKiwiEl.hidden = !running;
+  if (phase === lastKiwiPhase) return;
+  lastKiwiPhase = phase;
+  if (EXPORT_PHASES.has(phase)) {
+    meterKiwi.setPose('run');
+    el.jobKiwiEl.hidden = false;
+  } else if (phase === 'done') {
+    meterKiwi.setPose('hop'); // 跳ね終わると kiwi.js が立ち姿に戻す
+    el.jobKiwiEl.hidden = false;
+  } else if (phase === 'failed' || phase === 'lost') {
+    meterKiwi.setPose('sad');
+    el.jobKiwiEl.hidden = false;
+  } else {
+    meterKiwi.setPose('stand');
+    el.jobKiwiEl.hidden = true;
+  }
 }
 
 function showPhase(phase, progress) {
@@ -723,6 +739,7 @@ function resetAll() {
   el.resultVideo.load();
   el.resultVideo.hidden = true;
   el.jobWait.hidden = false;
+  showMeterKiwi(null); // しょんぼり・立ったままのキーウィを消し、次のジョブの書き出しでまた走れるようにする
   // メーターを最初の状態（値なしの動き続ける表示）に戻す（showLost で隠していることがある）
   el.jobProgress.hidden = false;
   el.jobProgress.removeAttribute('value');
