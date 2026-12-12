@@ -66,13 +66,90 @@ export function kiwiPose(t, run = KIWI_RUN) {
   };
 }
 
-// 立ち姿: 動きは全部 0、足は立ち姿の点。まばたきだけ時刻で動く
-function standPose(t, run) {
+// 喜びジャンプ全体の長さ（2 回跳ねる。1 回 0.5 秒）。跳ね終わると mountKiwi が自分で立ち姿に戻す
+export const KIWI_HOP_SECONDS = 1.0;
+// 立ってから最初のしぐさまでの秒数（これより前は動きの無い立ち姿）
+export const KIWI_IDLE_FIRST = 4;
+
+const HOP_HEIGHT = 40;
+const SAD_SECONDS = 0.4; // しょんぼりに移る長さ。その後は止まる
+const TILT_SECONDS = 0.9; // 首かしげ
+const PECK_SECONDS = 0.6; // つつき（2 回）
+
+// 決まった擬似乱数 0〜1（同じ k なら同じ値。しぐさの間隔・種類を時刻だけで決めるため）
+const hash01 = (k) => {
+  const x = Math.sin(k * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+// 動きの無い立ち姿（足は立ち姿の点。まばたきだけ時刻で動く）
+function restPose(t) {
   return {
     bodyY: 0, sx: 1, sy: 1, lean: 0, headY: 0, headRot: 0, tail: 0,
-    feet: STAND_FEET, up: 0, blink: blinkAt(t, run),
+    feet: STAND_FEET, up: 0, blink: blinkAt(t, KIWI_RUN),
   };
 }
+
+// 立ち姿: KIWI_IDLE_FIRST 秒までは動かない。以後 4〜7 秒おきに首かしげかつつきをする。
+// しぐさの始まり s_0 = 4、s_{k+1} = s_k + 4 + 3 × hash01(k)。種類は hash01(k + 100) < 0.5 なら首かしげ
+export function kiwiStandPose(t) {
+  const P = restPose(t);
+  if (t < KIWI_IDLE_FIRST) return P;
+  let s = KIWI_IDLE_FIRST;
+  let k = 0;
+  for (;;) {
+    const next = s + 4 + 3 * hash01(k);
+    if (next > t) break;
+    s = next;
+    k++;
+  }
+  const tilt = hash01(k + 100) < 0.5;
+  const dur = tilt ? TILT_SECONDS : PECK_SECONDS;
+  const p = (t - s) / dur;
+  if (p >= 1) return P;
+  if (tilt) {
+    // くちばしを上へ向けてなめらかに行って戻る（headRot が負 = 上）
+    P.headRot = -14 * Math.sin(Math.PI * p) + 0;
+  } else {
+    // 2 回つつく。2 回の間も戻りきらない（w が 0 にならない）ようにして、1 つのしぐさを 1 つと数えられるようにする
+    const w = (0.65 - 0.35 * Math.cos(4 * Math.PI * p)) * Math.sqrt(Math.sin(Math.PI * p));
+    P.lean = 22 * w + 0;
+    P.headRot = 30 * w + 0;
+  }
+  return P;
+}
+
+// 喜びジャンプ: 0.5 秒ごとに 1 回跳ぶ × 2 回。足も体と一緒に上がる。KIWI_HOP_SECONDS 以後は立ち姿
+export function kiwiHopPose(t) {
+  if (t >= KIWI_HOP_SECONDS) return kiwiStandPose(t - KIWI_HOP_SECONDS);
+  const phase = (t / (KIWI_HOP_SECONDS / 2)) % 1;
+  const h = Math.max(0, Math.sin(Math.PI * phase)); // 0 = 地面、1 = いちばん高い
+  const bodyY = Math.round(-HOP_HEIGHT * h * 1e6) / 1e6 + 0;
+  const sq = 0.1 * Math.exp(-(((t - KIWI_HOP_SECONDS / 2) / 0.06) ** 2)); // 1 回目の着地でつぶれる
+  const st = 0.06 * h; // 空中で少し伸びる
+  return {
+    bodyY, sx: 1 + sq * 0.9 - st * 0.5, sy: 1 - sq + st, lean: 0, headY: 0, headRot: 0, tail: 0,
+    feet: STAND_FEET.map((ft) => ({ x: ft.x, y: ft.y + bodyY, rot: 0 })),
+    up: h, blink: blinkAt(t, KIWI_RUN),
+  };
+}
+
+// しょんぼり: 0.4 秒で立ち姿からうつむき・尻尾が下がり・目が半分閉じ、その後は止まる
+export function kiwiSadPose(t) {
+  const x = Math.min(1, Math.max(0, t / SAD_SECONDS));
+  const e = x * x * (3 - 2 * x);
+  const P = restPose(0);
+  P.headRot = 25 * e;
+  P.headY = 6 * e;
+  P.tail = -20 * e;
+  P.lean = 4 * e;
+  P.blink = 0.6 * e; // 止まった後は時刻でまばたきしない
+  return P;
+}
+
+// pose の名前 → 計算（土ぼこりは run だけ）
+const POSES = { stand: kiwiStandPose, run: kiwiPose, hop: kiwiHopPose, sad: kiwiSadPose };
+const poseAt = (pose, t) => (POSES[pose] || kiwiStandPose)(t);
 
 // 目。b は閉じ具合 0〜1。b > 0.85 は閉じた目（> の形の線）
 function eyeSvg(b) {
@@ -114,14 +191,14 @@ const shadowRx = (P) => f(70 - 22 * P.up);
 const shoe = (k, ft) =>
   `<g data-part="foot${k}" transform="${footTransform(ft)}"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
 
-// その時刻の姿の <svg> 文字列。pose: 'stand' | 'run'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
+// その時刻の姿の <svg> 文字列。pose: 'stand' | 'run' | 'hop' | 'sad'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
 // id は SVG 内の id（clipPath）の接頭辞。1 ページに複数匹置くときは匹ごとに変える（同じ id が重なると、
 // 隠れた方を参照して切り抜きが外れることがある）。既定のままなら同じ時刻は同じ文字列になる。
 // 部品の <g data-part="..."> の transform を毎フレーム書き換えて動かす（mountKiwi）。
 export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light', id = 'kiwi' } = {}) {
   const run = KIWI_RUN;
   const running = pose === 'run';
-  const P = running ? kiwiPose(t, run) : standPose(t, run);
+  const P = poseAt(pose, t);
   const upper = upperTransform(P);
   const head = headTransform(P);
   const shadowFill = ground === 'dark' ? C.shadowDark : C.shadowLight;
@@ -154,9 +231,10 @@ let mountCount = 0; // 匹ごとに clipPath の id を変えるための通し�
 
 // container にキーウィを置いて動かす。SVG は 1 回だけ入れ、毎フレームは部品の transform（と目・土ぼこり・影）だけ書き換える。
 // 立ち姿でもまばたきのために rAF を 1 本回す。止める条件:
-//   - prefers-reduced-motion: reduce … 何も予約しない（立ち姿・目を開けたまま。setPose('run') も無視）
+//   - prefers-reduced-motion: reduce … 何も予約しない（立ち姿・目を開けたまま。setPose も無視）
 //   - タブが裏（document.hidden）／画面の外（IntersectionObserver が isIntersecting: false）… 予約しない。戻ると続きから
-// 時刻は rAF のタイムスタンプの差を足し上げる（止まっていた間は進まない）。setPose('run') の時点を t=0 にする。
+// 時刻は rAF のタイムスタンプの差を足し上げる（止まっていた間は進まない）。setPose の時点を t=0 にする。
+// 'hop'（喜びジャンプ）は KIWI_HOP_SECONDS 秒で終わると自分で 'stand' に戻る。'sad'（しょんぼり）は setPose で変えるまで続く。
 export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = reduced ? 'stand' : pose;
@@ -175,7 +253,7 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   let lastDust = el.dust.innerHTML;
 
   function render() {
-    const P = cur === 'run' ? kiwiPose(t) : standPose(t, KIWI_RUN);
+    const P = poseAt(cur, t);
     el.upper.setAttribute('transform', upperTransform(P));
     el.head.setAttribute('transform', headTransform(P));
     el.tail.setAttribute('transform', tailTransform(P));
@@ -196,6 +274,8 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
     if (!canRun()) { last = null; return; }
     if (last !== null) t += (ts - last) / 1000;
     last = ts;
+    // 跳ね終わったら続けて立つ（t は立ってからの経過に引き直す）
+    if (cur === 'hop' && t >= KIWI_HOP_SECONDS) { cur = 'stand'; t -= KIWI_HOP_SECONDS; }
     render();
     schedule();
   }

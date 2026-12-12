@@ -21,7 +21,7 @@
 <ul id="results"></ul>
 <p id="summary"></p>
 <script type="module">
-  import { KIWI_RUN, KIWI_VIEWBOX, kiwiPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.7.0';
+  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.7.0';
 
 
   // mountKiwi 用の偽物: rAF は手で進める（予約中の本数を数える）、matchMedia・IntersectionObserver も差し替える
@@ -122,6 +122,20 @@
       const r = [id(el) !== id(el2), ref(el) === `url(#${id(el)})`, ref(el2) === `url(#${id(el2)})`];
       k1.destroy(); k2.destroy(); el2.remove(); return r;
     }), [true, true, true]],
+    ['跳ねる長さと最初のしぐさの時刻', () => [KIWI_HOP_SECONDS, KIWI_IDLE_FIRST], [1, 4]],
+    ['立ち姿は 4 秒まで今と同じ（例の画像が変わらない）', () => [0, 1, 2.5, 3.99].every(t => { const p = kiwiStandPose(t); return p.bodyY === 0 && p.lean === 0 && p.headRot === 0 && p.tail === 0 && p.headY === 0; }), true],
+    ['30 秒の間に首かしげ（くちばしが上: headRot < -8）とつつき（lean > 15 かつ headRot > 20）が両方出る', () => { const ps = Array.from({ length: 3000 }, (_, i) => kiwiStandPose(i * 0.01)); return [ps.some(p => p.headRot < -8), ps.some(p => p.lean > 15 && p.headRot > 20)]; }, [true, true]],
+    ['しぐさの始まりの間隔は 4〜7 秒で、全部同じではない', () => { /* 0.01 秒刻みで「動いていない → 動いている」になった時刻を集め、隣どうしの差を見る */ const starts = []; let prev = false; for (let i = 0; i < 6000; i++) { const p = kiwiStandPose(i * 0.01); const moving = p.lean !== 0 || p.headRot !== 0; if (moving && !prev) starts.push(i * 0.01); prev = moving; } const gaps = starts.slice(1).map((s, i) => s - starts[i]); return [starts.length >= 6, gaps.every(g => g >= 4 - 0.01 && g <= 7 + 0.01), new Set(gaps.map(g => g.toFixed(1))).size > 1]; }, [true, true, true]],
+    ['同じ時刻なら同じ立ち姿（決まった種から間隔を決める）', () => JSON.stringify(kiwiStandPose(17.3)) === JSON.stringify(kiwiStandPose(17.3)), true],
+    ['跳ねる: 0・0.5・1.0 秒は地面、0.25 秒は 30 以上高い', () => { const y = t => kiwiHopPose(t).bodyY; return [y(0), y(0.5), y(1), y(0.25) < -30, y(0.75) < -30]; }, [0, 0, 0, true, true]],
+    ['跳ねる: 足も体と一緒に上がり、立ち姿の足より下に行かない', () => { const base = kiwiStandPose(0).feet; return Array.from({ length: 101 }, (_, i) => kiwiHopPose(i * 0.01)).every(p => p.feet.every((f, k) => f.y <= base[k].y + 0.0001)) && kiwiHopPose(0.25).feet[1].y < base[1].y - 20; }, true],
+    ['跳ね終わり（1 秒以後）は立ち姿と同じ', () => JSON.stringify(kiwiHopPose(1.2)) === JSON.stringify(kiwiStandPose(0.2)), true],
+    ['しょんぼり: 0 秒は立ち姿、0.4 秒以後はうつむき・尻尾が下がり・目が半分閉じたまま止まる', () => { const a = kiwiSadPose(0); const b = kiwiSadPose(0.4); const c = kiwiSadPose(9); return [a.headRot, b.headRot > 20, b.tail < -15, b.blink > 0.3 && b.blink < 0.85, JSON.stringify(b) === JSON.stringify(c)]; }, [0, true, true, true, true]],
+    ['4 つの pose の SVG に NaN が混ざらない', () => ['stand', 'run', 'hop', 'sad'].some(p => [0, 0.21, 0.5, 3.3, 12.7].some(t => kiwiSvg({ pose: p, t }).includes('NaN'))), false],
+    ['hop は跳ね終わると自分で立ち姿に戻る（transform が立ち姿と同じ）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); const stand = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(400); const mid = part('upper').getAttribute('transform'); step(1300); step(1400); const end = part('upper').getAttribute('transform'); k.destroy(); return [mid !== stand, end === stand]; }), [true, true]],
+    ['跳ねている途中に setPose(run) すると走り、後から立ち姿に戻されない', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(100); step(300); k.setPose('run'); step(400); step(2000); step(2100); const a = part('upper').getAttribute('transform'); step(2200); const b = part('upper').getAttribute('transform'); k.destroy(); return a !== b; }), true],
+    ['跳ね終わって立った後に setPose(hop) をもう一度呼ぶと、また跳ねる', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(0); step(1500); k.setPose('hop'); step(1600); step(1800); const a = part('upper').getAttribute('transform'); k.destroy(); return a.includes('translate(0 -'); }), true],
+    ['動きを減らす設定では hop・sad も立ち姿のまま', () => withFake({ reduced: true }, ({ el, step, part }) => { const k = mountKiwi(el); const a = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(350); const b = part('upper').getAttribute('transform'); k.setPose('sad'); step(900); const c = part('upper').getAttribute('transform'); k.destroy(); return [a === b, a === c]; }), [true, true]],
   ];
 
   const list = document.getElementById('results');
