@@ -2,44 +2,53 @@
  * サイト全体(index.html / app.html / privacy.html)の色と書体。
  * 色を変えるときはこのファイルだけを触ればよいようにしている。
  *
- * 配色: 青ベース。リンク・ボタンの青は「押せるもの」として誰にでも通じる慣習に合わせている。
- *   白文字 on --blue ≒ 5.6:1 / --ink-muted on --bg ≒ 6.7:1（どちらも WCAG AA 以上）
+ * 配色: キーウィ（hsl(194 100% 68%)）と同じ性質の色にそろえている（Duolingo と同じ考え）。
+ *   アクセントは彩度 75〜100%・明るさ 62〜75% で色相だけを変え、地・面・線はアクセントと同じ色相（194〜200）を
+ *   彩度を落として明るく（ダークでは暗く）した色。
+ *   塗りの --blue（ボタン・選択中。キーウィと同じ明るい水色。上の文字 --on-blue は濃い紺）と、
+ *   文字として使う水色 --accent-text は別の変数にしている。明るい水色の文字は白地では約 1.9:1 で読めないため、
+ *   ライトの文字用は同じ色相のまま暗くする（ダークは地が暗いので塗りと同じ色でよい）。
+ *   リンク・ラベル・手順の番号など「文字として水色」を使う所は --accent-text、背景・枠・accent-color は --blue。
+ *   ライト: ink on bg ≒ 14.1:1 / ink-muted on bg ≒ 6.1:1 / accent-text on bg ≒ 4.9:1 / on-blue on blue ≒ 9.1:1
+ *   （どれも WCAG AA の 4.5:1 以上。`node scripts/contrast.mjs` で全ての組を確かめられる）
  *
  * ダークモード: 端末の設定(prefers-color-scheme)に合わせて、下の @media で色だけを差し替える。
  * 部品のCSSは色をこのファイルの変数でしか指定しないこと（直接書いた色はダークモードで浮く）。
  */
 :root {
     /* ---- 基本の色（新しいスタイルはこちらを使う） ---- */
-    --bg: #f5f8fc;           /* ページの地 */
-    --surface: #ffffff;      /* ヘッダー・ボタン・入力欄などの面 */
-    --ink: #14213d;          /* 本文 */
-    --ink-muted: #4a5a78;    /* 補足の文字 */
-    --line: #d3ddec;         /* 区切り線・枠 */
-    --blue: #1d5fd6;         /* ボタン・リンク・選択中 */
-    --blue-hover: #164baa;
-    --blue-soft: #e3ecfb;    /* 青の薄い面（ドロップエリアなど） */
-    --blue-soft-hover: #d3e1f8;
-    --on-blue: #ffffff;      /* --blue の上の文字 */
+    --bg: hsl(194 60% 97%);           /* ページの地 */
+    --surface: #ffffff;               /* ヘッダー・ボタン・入力欄などの面 */
+    --ink: hsl(200 50% 14%);          /* 本文 */
+    --ink-muted: hsl(200 22% 36%);    /* 補足の文字 */
+    --line: hsl(194 45% 86%);         /* 区切り線・枠 */
+    --blue: hsl(194 100% 68%);        /* ボタン・選択中の「塗り」（キーウィと同じ色）。文字には使わない */
+    --blue-hover: hsl(194 100% 60%);
+    --blue-soft: hsl(194 100% 94%);   /* 水色の薄い面（ドロップエリアなど） */
+    --blue-soft-hover: hsl(194 100% 89%);
+    --on-blue: hsl(200 50% 14%);      /* --blue の上の文字（濃い紺） */
+    --accent-text: hsl(194 100% 30%); /* 文字として使う水色（リンク・ラベル・手順の番号） */
+    --accent-text-hover: hsl(194 100% 24%); /* 同じ文字のホバー（--blue-hover は明るすぎて文字に使えない） */
 
     /* 状態の色。トーストの背景・サムネイルの点に使うので、上に --card-text(濃い文字)を乗せられる明るさにしている */
-    --danger: #f2a395;
-    --warning: #f2c66d;
-    --success: #8fd3a9;
-    --info: #9cc2f0;
-    --secondary: #f2c66d;
+    --danger: hsl(4 100% 75%);
+    --warning: hsl(42 100% 64%);
+    --success: hsl(145 75% 62%);
+    --info: hsl(194 100% 75%);
+    --secondary: hsl(42 100% 64%);
     /* トーストは明るい状態色の上に乗せるので、ダークモードでも濃い文字のまま（--ink を使わない） */
-    --card-text: #14213d;
-    --card-text-muted: #33415e;
+    --card-text: hsl(200 50% 14%);
+    --card-text-muted: hsl(200 30% 24%);
 
     /* 白い面の上に「文字として」置くときの状態色（アプリの含める/除外ボタン） */
-    --success-ink: #1e7a4c;
-    --danger-ink: #b5321f;
+    --success-ink: hsl(145 80% 28%);
+    --danger-ink: hsl(4 75% 42%);
     --on-status-ink: #ffffff;  /* --success-ink / --danger-ink で塗った面の上の文字 */
 
     /* 編集画面の上に重ねる案内の帯 */
-    --overlay-bg: rgba(20, 33, 61, 0.86);
+    --overlay-bg: hsl(200 50% 14% / 0.86);
     --overlay-text: #ffffff;
-    --shadow: rgba(20, 33, 61, 0.18);
+    --shadow: hsl(200 50% 14% / 0.18);
 
     /* ---- アプリ本体(style.css)が使っている名前。上の基本の色に割り当てる ---- */
     --bg-dark: var(--surface);
@@ -47,7 +56,7 @@
     --text: var(--ink);
     --text-muted: var(--ink-muted);
     --highlight: var(--blue);
-    --border: #b9c7dc;
+    --border: hsl(194 35% 76%);
     --border-muted: var(--line);
     --primary: var(--blue);
 
@@ -57,31 +66,34 @@
 }
 
 /* ---------- ダークモード ---------- */
-/* 明るい配色をそのまま反転させず、紺の地に少し明るくした青を合わせている。
-   --ink on --bg ≒ 14:1 / --ink-muted on --bg ≒ 7.6:1 / --on-blue on --blue ≒ 6.6:1 */
+/* 明るい配色をそのまま反転させず、同じ色相（197）の暗い地にキーウィと同じ水色を合わせている。
+   ダークは地が暗いので、文字用の水色も塗りと同じ明るい色でよい。
+   --ink on --bg ≒ 15.2:1 / --ink-muted on --bg ≒ 7.9:1 / --accent-text on --bg ≒ 10.5:1 / --on-blue on --blue ≒ 10.4:1 */
 @media (prefers-color-scheme: dark) {
     :root {
         color-scheme: dark; /* スクロールバーやファイル選択などのブラウザ部品も暗くする */
 
-        --bg: #0f1726;
-        --surface: #172236;
-        --ink: #e6ecf6;
-        --ink-muted: #a3b2cc;
-        --line: #2c3a55;
-        --blue: #6b9cf0;
-        --blue-hover: #8db4f5;
-        --blue-soft: #1c2d4d;
-        --blue-soft-hover: #243a62;
-        --on-blue: #0f1726;
+        --bg: hsl(197 30% 10%);
+        --surface: hsl(197 25% 15%);
+        --ink: hsl(194 30% 94%);
+        --ink-muted: hsl(197 18% 68%);
+        --line: hsl(197 20% 24%);
+        --blue: hsl(194 100% 68%);
+        --blue-hover: hsl(194 100% 76%);
+        --blue-soft: hsl(194 50% 20%);
+        --blue-soft-hover: hsl(194 50% 25%);
+        --on-blue: hsl(200 50% 10%);
+        --accent-text: hsl(194 100% 68%);
+        --accent-text-hover: hsl(194 100% 76%);
 
-        --success-ink: #5fcf94;
-        --danger-ink: #f08a76;
-        --on-status-ink: #0f1726;
+        --success-ink: hsl(145 75% 62%);
+        --danger-ink: hsl(4 100% 75%);
+        --on-status-ink: hsl(200 50% 10%);
 
-        --overlay-bg: rgba(6, 10, 18, 0.88);
-        --overlay-text: #e6ecf6;
-        --shadow: rgba(0, 0, 0, 0.45);
+        --overlay-bg: hsl(197 30% 6% / 0.88);
+        --overlay-text: hsl(194 30% 94%);
+        --shadow: hsl(197 30% 2% / 0.45);
 
-        --border: #3a4b6b;
+        --border: hsl(197 18% 32%);
     }
 }

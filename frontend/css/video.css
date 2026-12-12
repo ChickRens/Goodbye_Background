@@ -167,7 +167,7 @@
     border: 2px dashed var(--primary);
     border-radius: var(--radius-lg);
     background: var(--blue-soft);
-    color: var(--primary);
+    color: var(--accent-text);
     font: inherit;
     cursor: pointer;
     display: flex;
@@ -253,7 +253,7 @@
     border: 1.5px dashed var(--primary);
     border-radius: 999px;
     background: var(--blue-soft);
-    color: var(--primary);
+    color: var(--accent-text);
     font: inherit;
     font-size: 0.85rem;
     font-weight: 700;
@@ -520,7 +520,7 @@
 }
 
 .vnote a {
-    color: var(--blue);
+    color: var(--accent-text);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
@@ -700,7 +700,7 @@
 }
 
 .vtext-btn:hover {
-    color: var(--primary);
+    color: var(--accent-text);
 }
 
 /* 背景色 */

@@ -27,8 +27,8 @@ body {
 
 img { display: block; max-width: 100%; }
 
-a { color: var(--blue); text-underline-offset: 3px; }
-a:hover { color: var(--blue-hover); }
+a { color: var(--accent-text); text-underline-offset: 3px; }
+a:hover { color: var(--accent-text-hover); }
 
 :focus-visible {
     outline: 3px solid var(--blue);
@@ -111,12 +111,12 @@ a:hover { color: var(--blue-hover); }
 
 .btn-secondary {
     background: var(--surface);
-    color: var(--blue);
+    color: var(--accent-text);
 }
 
 .btn-secondary:hover {
     background: var(--blue-soft);
-    color: var(--blue-hover);
+    color: var(--accent-text-hover);
 }
 
 .btn-large {
@@ -238,7 +238,7 @@ h1, h2, h3 {
     gap: 12px;
 }
 
-.step-list li::marker { color: var(--blue); font-weight: 700; }
+.step-list li::marker { color: var(--accent-text); font-weight: 700; }
 
 .visually-hidden {
     position: absolute;
@@ -407,7 +407,7 @@ h1, h2, h3 {
 
 .start-flow li::before {
     content: counter(flow) ". ";
-    color: var(--blue);
+    color: var(--accent-text);
     font-weight: 700;
 }
 
@@ -435,7 +435,7 @@ h1, h2, h3 {
     padding: 1px 10px;
     border-radius: 999px;
     background: var(--blue-soft);
-    color: var(--blue);
+    color: var(--accent-text);
     font-weight: 700;
 }
 
