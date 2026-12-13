@@ -1,5 +1,5 @@
 /*
- * サイト全体(index.html / app.html / privacy.html)の色と書体。
+ * サイト全体(index.html / app.html / video.html / privacy.html)の色と書体。
  * 色を変えるときはこのファイルだけを触ればよいようにしている。
  *
  * 配色: キーウィ（hsl(194 100% 68%)）と同じ性質の色にそろえている（Duolingo と同じ考え）。
@@ -19,6 +19,22 @@
  * ダークモード: 端末の設定(prefers-color-scheme)に合わせて、下の @media で色だけを差し替える。
  * 部品のCSSは色をこのファイルの変数でしか指定しないこと（直接書いた色はダークモードで浮く）。
  */
+/* ---------- 書体（丸ゴシック。使う文字だけ切り出した woff2） ---------- */
+@font-face {
+    font-family: "M PLUS Rounded 1c";
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    src: url("../assets/fonts/mplus-rounded-1c-500.woff2") format("woff2");
+}
+@font-face {
+    font-family: "M PLUS Rounded 1c";
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+    src: url("../assets/fonts/mplus-rounded-1c-800.woff2") format("woff2");
+}
+
 :root {
     /* ---- 基本の色（新しいスタイルはこちらを使う） ---- */
     --bg: hsl(194 60% 97%);           /* ページの地 */
@@ -65,8 +81,10 @@
     --border-muted: var(--line);
     --primary: var(--blue);
 
-    /* 書体: 読み込み待ちが無いよう、端末に入っている書体を使う */
-    --font-body: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    /* 書体: 丸ゴシック（M PLUS Rounded 1c）を自前で置いている（サイトで使う文字だけに切り出した woff2。
+       作り方は scripts/fonts/README.md）。後ろの端末の書体は、切り出しに無い文字（絵文字など）と読み込み中の受け皿。
+       太さは 500（本文）と 800（見出し・ボタン・太字）だけ。各 CSS の 600・700 はブラウザが 800 に、400 は 500 に当てる */
+    --font-body: "M PLUS Rounded 1c", system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
     --font-display: var(--font-body);
 }
 

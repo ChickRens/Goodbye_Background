@@ -21,3 +21,4 @@ __pycache__/
 /ads
 # ブレインストーミングの見た目の案（使い捨て）
 /.superpowers/
+/scripts/fonts/src/
