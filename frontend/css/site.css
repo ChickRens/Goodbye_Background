@@ -21,7 +21,7 @@ body {
     color: var(--ink);
     font-family: var(--font-body);
     font-size: 16px;
-    line-height: 1.75;
+    line-height: 1.8;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -180,6 +180,10 @@ h1, h2, h3 {
     padding: 56px 0;
 }
 
+@media (min-width: 860px) {
+    .section { padding: 96px 0; }
+}
+
 .section + .section {
     border-top: 1px solid var(--line);
 }
@@ -213,43 +217,6 @@ h1, h2, h3 {
     * { transition: none !important; animation: none !important; }
 }
 
-/* ---------- 共通部品: 特徴リスト / 手順リスト ---------- */
-.feature-list {
-    list-style: none;
-    margin: 0 0 24px;
-    padding: 0;
-    display: grid;
-    gap: 16px;
-}
-
-@media (min-width: 720px) {
-    /* 写真の特徴3つ + 動画の1つ。幅に合わせて 2〜4 列に並べる */
-    .feature-list { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; }
-}
-
-.feature-list li {
-    display: flex;
-    flex-direction: column;
-}
-
-/* li を flex にすると番号(::marker)が消えるので、手順リストは中の要素を block にする */
-.step-list strong,
-.step-list span {
-    display: block;
-}
-
-.feature-list span { color: var(--ink-muted); }
-
-/* 順番のある手順なので番号付き */
-.step-list {
-    margin: 0 0 32px;
-    padding-left: 1.6em;
-    display: grid;
-    gap: 12px;
-}
-
-.step-list li::marker { color: var(--accent-text); font-weight: 700; }
-
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -265,21 +232,21 @@ h1, h2, h3 {
 .start {
     background: var(--surface);
     border-bottom: 1px solid var(--line);
-    padding: 40px 0 48px;
+    min-height: 80svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 56px 0;
 }
 
-.start-grid {
-    display: grid;
-    gap: 32px;
-    align-items: center;
-}
-
-@media (min-width: 860px) {
-    .start-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 48px; }
+/* 1 列・中央寄せ。文字を減らして余白で見せる */
+.start-main {
+    max-width: 640px;
+    text-align: center;
 }
 
 .start h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { margin: 8px 0 24px; }
+.start h1 + p { margin: 12px 0 24px; }
 
 /* 写真・動画の選択エリア。アプリのドロップエリアと同じ見た目にして「ここに入れる」と一目で分かるようにする。
    エリア全体が <label> なので、どこを押してもファイル選択が開く。ドラッグ＆ドロップも受け付ける(js/home.js) */
@@ -357,7 +324,7 @@ h1, h2, h3 {
 .start-zone-limits {
     display: grid;
     gap: 2px;
-    margin-top: 12px;
+    margin-top: 8px;
     color: var(--ink-muted);
     font-size: 0.85rem;
     line-height: 1.6;
@@ -375,14 +342,25 @@ h1, h2, h3 {
     color: var(--ink);
 }
 
+/* 「くわしく」。閉じた状態で始め、開くと制限の 2 行が出る（▸ は summary の既定の印） */
+.start-details {
+    margin-top: 16px;
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+}
+
+.start-details summary { cursor: pointer; }
+
+.start-details .start-zone-limits { max-width: 28rem; margin-left: auto; margin-right: auto; }
+
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
 
 /* 枠の上のふちに乗って立つキーウィ（飾り）。枠（label）の外・直前に置き、流れの中で自分の高さを取るので
    上の文言には重ならない。足が枠の上の線に載るよう、下を少し枠に食い込ませる。クリックは受けない */
 .start .start-kiwi {
     display: block;
-    width: 72px;
-    margin: 0 28px -12px auto;
+    width: 120px;
+    margin: 0 auto -18px;
     pointer-events: none;
     position: relative; /* 枠より手前に描いて、足が線の上に見えるようにする */
     z-index: 1;
@@ -398,6 +376,10 @@ h1, h2, h3 {
     .start .start-kiwi.is-running { transform: none; transition: none; }
 }
 
+@media (min-width: 860px) {
+    .start .start-kiwi { width: 200px; margin-bottom: -30px; }
+}
+
 /* 走って出ていく間に横スクロールが出ないようにする */
 .start { overflow-x: clip; }
 
@@ -408,53 +390,29 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-/* 手順を1行で。番号は CSS で付ける（実際に順番のある手順なので番号付き） */
-.start-flow {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-    margin: 16px 0 0;
-    padding: 0;
-    counter-reset: flow;
-    font-size: 0.92rem;
-    color: var(--ink-muted);
-}
-
-.start-flow li { counter-increment: flow; }
-
-.start-flow li::before {
-    content: counter(flow) ". ";
-    color: var(--accent-text);
-    font-weight: 700;
-}
-
-/* 切り抜きの例（写真・動画）。それぞれ「前 → 後」を1行に並べ、何が残ってどう仕上がるかを見せる */
-.examples {
+/* 例と特徴の行。スマホは文字が上・例が下、パソコンは 2 列で、2 行目は左右を入れ替える */
+.showcase {
     display: grid;
-    gap: 20px;
+    gap: 24px;
+    align-items: center;
+}
+
+.showcase + .showcase { margin-top: 56px; }
+
+.showcase-text h2 { font-size: 1.35rem; margin-bottom: 8px; }
+.showcase-text p { margin: 0; color: var(--ink-muted); text-wrap: pretty; word-break: auto-phrase; }
+
+.showcase + p { margin-top: 56px; }
+
+@media (min-width: 860px) {
+    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
+    .showcase + .showcase { margin-top: 96px; }
+    .showcase + p { margin-top: 96px; }
+    .showcase-reverse .showcase-text { order: 2; }
 }
 
 .example {
     margin: 0;
-}
-
-.example-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 0.875rem;
-    color: var(--ink-muted);
-}
-
-/* 「写真」「動画」の札。ヘッダーの切り替えと同じ言葉にして、どちらの例かをすぐ分かるようにする */
-.example-kind {
-    padding: 1px 10px;
-    border-radius: 999px;
-    background: var(--blue-soft);
-    color: var(--accent-text);
-    font-weight: 700;
 }
 
 .example-pair {

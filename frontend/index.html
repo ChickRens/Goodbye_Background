@@ -69,45 +69,54 @@
 
 <main>
   <section class="start">
-    <div class="wrap start-grid">
-      <div class="start-main">
-        <h1>写真も動画も、背景をタップで消す。</h1>
-        <p class="muted">残したいところをタップするだけ。登録はいりません。</p>
-        <!-- エリア全体が label なので、どこを押してもファイル選択が開く。ドロップも受け付ける(js/home.js)。
-             写真なら app.html、動画なら video.html へ、ブラウザ内に一時保存して渡す(js/handoff.js) -->
-        <!-- キーウィの置き場（飾り）。枠の上のふちに乗って立つ。label の外に置き、クリックを受けない（css/site.css） -->
-        <span class="start-kiwi kiwi" id="start-kiwi" aria-hidden="true"></span>
-        <label class="start-zone" id="start-zone">
-          <input class="start-input" id="start-input" type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.m4v,.mov" multiple />
-          <span class="start-zone-title">写真・動画を選んで始める</span>
-          <span class="start-zone-drop">ここにドラッグ＆ドロップもできます</span>
-          <span class="start-zone-limits">
-            <span><strong>写真</strong>JPEG・PNG・WebP など／10MB・縦横8000pxまで／複数枚OK</span>
-            <span><strong>動画</strong>MP4・MOV／200MB・切り抜けるのは10秒まで／1日3回まで</span>
-          </span>
-        </label>
-        <p class="start-error" id="start-error" role="alert" hidden></p>
-        <ol class="start-flow" aria-label="使い方">
-          <li>写真か動画を選ぶ</li>
-          <li>残したいところをタップ</li>
-          <li>保存</li>
-        </ol>
-      </div>
+    <div class="wrap start-main">
+      <h1>難しい操作は必要なし！背景を簡単に消そう！</h1>
+      <p class="muted">写真も動画も、残したいところをタップするだけ。登録はいりません。</p>
+      <!-- エリア全体が label なので、どこを押してもファイル選択が開く。ドロップも受け付ける(js/home.js)。
+           写真なら app.html、動画なら video.html へ、ブラウザ内に一時保存して渡す(js/handoff.js) -->
+      <!-- キーウィの置き場（飾り）。枠の上のふちに乗って立つ。label の外に置き、クリックを受けない（css/site.css） -->
+      <span class="start-kiwi kiwi" id="start-kiwi" aria-hidden="true"></span>
+      <label class="start-zone" id="start-zone">
+        <input class="start-input" id="start-input" type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.m4v,.mov" multiple />
+        <span class="start-zone-title">写真・動画を選んで始める</span>
+        <span class="start-zone-drop">ここにドラッグ＆ドロップもできます</span>
+      </label>
+      <details class="start-details">
+        <summary>くわしく</summary>
+        <span class="start-zone-limits">
+          <span><strong>写真</strong>JPEG・PNG・WebP など／10MB・縦横8000pxまで／複数枚OK</span>
+          <span><strong>動画</strong>MP4・MOV／200MB・切り抜けるのは10秒まで／1日3回まで</span>
+        </span>
+      </details>
+      <p class="start-error" id="start-error" role="alert" hidden></p>
+    </div>
+  </section>
 
-      <!-- 切り抜きの例。写真と動画で仕上がりが違う（写真は透明、動画は単色の背景）ので、両方を並べて見せる -->
-      <div class="examples" aria-label="切り抜きの例">
-        <figure class="example" id="example-photo">
-          <figcaption class="example-head"><span class="example-kind">写真</span>背景を透明にして保存</figcaption>
+  <section class="section">
+    <div class="wrap">
+      <!-- 例と特徴を左右交互に並べる。例は写真と動画で仕上がりが違う（写真は透明、動画は単色の背景）ので両方見せる -->
+      <div class="showcase" id="example-photo" aria-label="切り抜きの例（写真）">
+        <div class="showcase-text">
+          <h2>何通りでも切り抜ける</h2>
+          <p>同じ写真から、残したい対象ごとに別々の切り抜きを作れます。</p>
+        </div>
+        <figure class="example">
           <div class="example-pair">
             <div class="photo"><img src="assets/kiwi-example-before.png" alt="森の中のキーウィ" /></div>
             <svg class="example-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <div class="photo checker"><img src="assets/kiwi-example-after.webp" alt="切り抜き後: キーウィだけが残り、背景が透明になった絵" /></div>
           </div>
         </figure>
-        <!-- 例の動画は git 管理（assets/kiwi-example-before.mp4 / kiwi-example-after.mp4）。
-             再生できないときは js/home.js がこの例ごと隠す。前後の2本は再生位置をそろえて流す -->
-        <figure class="example" id="example-video">
-          <figcaption class="example-head"><span class="example-kind">動画</span>背景を単色に置き換えて書き出し</figcaption>
+      </div>
+
+      <!-- 例の動画は git 管理（assets/kiwi-example-before.mp4 / kiwi-example-after.mp4）。
+           再生できないときは js/home.js が見出しと説明ごとこの行を隠す。前後の2本は再生位置をそろえて流す -->
+      <div class="showcase showcase-reverse" id="example-video" aria-label="切り抜きの例（動画）">
+        <div class="showcase-text">
+          <h2>10秒の動画も</h2>
+          <p>タップしたものを最後まで追いかけて、背景を単色に置き換えます。</p>
+        </div>
+        <figure class="example">
           <div class="example-pair">
             <div class="photo example-video-frame">
               <video autoplay muted loop playsinline preload="auto" aria-label="森の中を走るキーウィの動画">
@@ -123,17 +132,7 @@
           </div>
         </figure>
       </div>
-    </div>
-  </section>
 
-  <section class="section">
-    <div class="wrap">
-      <ul class="feature-list">
-        <li><strong>何通りでも切り抜ける</strong><span>同じ写真から、残したい対象ごとに別々の切り抜きを作れます。</span></li>
-        <li><strong>何度でもやり直せる</strong><span>元に戻す・やり直すで1タップ前に戻せるので、気軽に試せます。</span></li>
-        <li><strong>元の解像度で保存</strong><span>写真は、編集中は軽いプレビューで操作し、保存するときに元の大きさで書き出します。</span></li>
-        <li><strong>10秒までの動画も</strong><span>最初のフレームで残したいものをタップすると、動画の最後まで追いかけて切り抜きます。書き出した動画は、編集アプリで背景を自由に差し替えられます。1日3回まで。</span></li>
-      </ul>
       <p class="small muted">アップロードした写真・動画の扱いは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
     </div>
   </section>
