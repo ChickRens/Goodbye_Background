@@ -1,6 +1,6 @@
 # Duolingo のような柔らかい見た目 — 設計
 
-状態: オーナー確認待ち（2026-12-13）。前提: キーウィ（`2026-12-12-kiwi-mascot-design.md`）、配色（`2026-12-12-site-palette-design.md`）。
+状態: オーナー確認済み（2026-12-13）。前提: キーウィ（`2026-12-12-kiwi-mascot-design.md`）、配色（`2026-12-12-site-palette-design.md`）。
 
 ## ねらい
 

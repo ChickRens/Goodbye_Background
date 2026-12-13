@@ -5,7 +5,7 @@
 
 ## ページ構成
 
-- `index.html` … ホーム画面。ここが入口。ファーストビューの大半が写真・動画の選択エリアで、
+- `index.html` … ホーム画面。ここが入口。最初の画面は見出し・短い説明・キーウィ・大きい選択エリアだけで、
   写真を選ぶ(またはドロップする)とアプリ画面へ、動画を選ぶと動画の画面へそのまま移る。
 - `app.html` … アプリ本体（Upload → Infer → Edit → Save の実際の編集画面）。
 - `video.html` … 動画の切り抜き（10 秒まで・1日3回まで）。ホームで動画を選んだとき、またはヘッダーの
@@ -22,7 +22,7 @@ index.html   ホーム画面
 app.html     アプリ本体
 privacy.html プライバシーポリシー
 css/
-  tokens.css           サイト全体のカラーパレット（青ベース）と書体。色を変えるときはここだけ触る
+  tokens.css           サイト全体のカラーパレット（青ベース）・書体（@font-face と --font-body）・ボタンの縁と角丸。色を変えるときはここだけ触る
   checker-colors.css   市松模様専用の2色
   style.css            アプリ本体(app.html)のレイアウト・コンポーネントのスタイル
   site.css             ホーム画面(index.html)とプライバシーポリシー(privacy.html)のスタイル
@@ -48,13 +48,14 @@ js/
   video/       動画の切り抜きページ(video.html)専用（後述「動画の切り抜き」）
     page.js      エントリーポイント。画面の流れと送信ボタンの有効/無効
     range.js     範囲の丸め込み(clampRange)・開始位置のフレームの切り出し(captureFrame)
-    preview.js   開始フレームのプレビュー（/video-jobs/{id}/preview-frame・/preview。本番と同じ SAM2.1 tiny）と toNormalized・applyMaskAlpha
+    preview.js   開始フレームのプレビュー（/video-jobs/{id}/preview-frame・/preview。本番と同じ SAM2.1 small）と toNormalized・applyMaskAlpha
     upload.js    署名付き URL への PUT（XMLHttpRequest で進捗を出す。{ promise, abort } を返す）
     trim.js      選んだ範囲だけの MP4 / MOV を作る（再エンコードしない。moov を書き直し、中身は元の File の slice）・toJobTime
     job.js       ジョブの状態のポーリング(pollJob)
     messages.js  失敗コード・状態・エラーコード → 日本語の文言
     selftest.html 純粋な関数(clampRange / toNormalized / applyMaskAlpha)の自己テスト。ブラウザで開いて確かめる
-assets/        画像（git で管理。動画はキーウィの例だけ置く: kiwi-example-*.mp4・1 本 2MB まで）
+assets/        画像・書体（git で管理。動画はキーウィの例だけ置く: kiwi-example-*.mp4・1 本 2MB まで）
+  fonts/ … 書体 M PLUS Rounded 1c の woff2（500・800 の 2 本）と OFL.txt。作り方は後述「書体」
   info.svg / warning.svg / danger.svg / success.svg / X.svg … トースト用アイコン
   kiwi-example-before.png / kiwi-example-after.webp … ホーム画面の「写真」の切り抜きの例（1200×900）。
     before は scripts/kiwi/render.mjs で書き出した森の中のキーウィ。after はそれを本番のアプリで切り抜いて保存した
@@ -67,11 +68,25 @@ assets/        画像（git で管理。動画はキーウィの例だけ置く:
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
 
-CSS・JS は `css/site.css?v=1.8.2` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
+CSS・JS は `css/site.css?v=1.8.3` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
 JS どうしの `import` のすべて）。ブラウザが古い CSS/JS を使い続けて、新旧のファイルが混ざった状態で
 表示されるのを防ぐため。**CSS や JS を変更して配信し直すときは、全ファイルの `?v=` を同じ新しい番号に
-置き換えること**（例: `grep -rl "?v=1.8.2" . | xargs sed -i 's/?v=1.8.2/?v=1.8.3/g'`）。
+置き換えること**（例: `grep -rl "?v=1.8.3" . | xargs sed -i 's/?v=1.8.3/?v=1.8.4/g'`）。
 JS の `import` で番号がそろっていないと、同じファイルが別物として2回読み込まれるので必ず全部そろえる。
+
+## 書体（丸ゴシック）
+
+全ページの書体は M PLUS Rounded 1c（OFL）。見出し・ボタン・太字は 800、本文は 500。
+`@font-face` と `--font-body` は全ページが読む `css/tokens.css` にあり、`font-display: swap`。外部サービスからは読み込まず、
+`assets/fonts/mplus-rounded-1c-{500,800}.woff2` を自前で置く（4 つの HTML に `<link rel="preload">` もある）。
+
+- woff2 は**サイトで使う文字だけ**を切り出してある（1 本 100KB 前後）。作るのは `scripts/fonts/subset.py`
+  （`pip install fonttools brotli`。元の ttf は初回に google/fonts の固定コミットから取得し、`scripts/fonts/src/`（git 管理外）に置く）。
+- **`frontend/` の html・js・css の文言を変えたら**: `python3 scripts/fonts/subset.py` で作り直し、
+  `python3 scripts/fonts/subset.py --check` で足りない文字が無いか確かめる（あれば終了コード 1）。woff2 も一緒にコミットする。
+  CSS のコメントも切り出しの対象の文字になる。この README は対象外
+- 切り出しに無い文字は、端末の書体（`--font-body` の後ろの `system-ui` など）で出る。新しい文字だけ書体が混ざって見えるので、作り直しを忘れない
+- 太さは 500 と 800 の 2 つだけ。600・700 は 800 で、400 は 500 で出る
 
 ## リロードしても写真を消さない（js/persist.js）
 
@@ -118,6 +133,10 @@ JS の `import` で番号がそろっていないと、同じファイルが別�
 - **文字として水色**を使うところ（リンク・ラベル・手順の番号）は `--accent-text`。明るい水色の文字は白地で読めないため、
   ライトは濃い水色、ダークは `--blue` と同じ明るさにしている。ホバーは `--accent-text-hover`（`--blue-hover` は明るすぎて文字に使えない）。キーボードのフォーカス枠と選択中の枠は `--focus-ring`（明るい水色の枠は白地で 1.6:1 しかなく見えないため、ライトは `--accent-text` と同じ濃さ。ダークは `--blue`）
 - 文字と地の組み合わせは全部 4.5:1 以上になるように決める。届かない値は色相と彩度を保ったまま明るさだけ動かす
+- **ボタンの立体**: 塗りのボタンの下の縁は `--blue-edge`（キーウィの `seam` と同じ水色）、白い面・枠だけのボタンの縁は `--surface-edge`、
+  角丸は `--radius-button`（16px）。縁は `box-shadow: 0 4px 0` で作り、押すと縁の分だけ沈む（沈む動きは `prefers-reduced-motion: no-preference` の中だけ）。
+  対象は `.btn` / `.start-zone-title` / `.primary-btn` / `.ghost-btn` / `.icon-btn`（`.history-btn` を除く）/ 動画の `.vselect-title`。
+  `.history-btn` と `.mode-btn` は立体にしない。無効のボタンには縁を付けない。縁は飾りなので `scripts/contrast.mjs` の組み合わせには入れない
 - 配色を変えたら `node scripts/contrast.mjs` を実行する。ライトとダークの文字と地の組み合わせを確かめ、4.5:1 未満があれば終了コード 1 で止まる
 
 ## 画面構成と基本フロー
@@ -321,7 +340,7 @@ JS の `import` で番号がそろっていないと、同じファイルが別�
    - `409 PREVIEW_FRAME_NOT_FOUND`（混雑や期限切れで特徴量が捨てられた）は同じフレームを登録し直して 1 回だけやり直す
    - `X-Object-Present: false` なら「対象が見つかりませんでした」の警告（`#preview-warning`）を出し、送信させない
    - それ以外の失敗はトーストと「プレビューをやり直す」（登録し直して今の一覧を計算し直す）
-   プレビューは本番のワーカーと同じモデル（SAM2.1 tiny）の 1 フレーム目なので「目安」とは書かない。
+   プレビューは本番のワーカーと同じモデル（SAM2.1 small）の 1 フレーム目なので「目安」とは書かない。
    動きが速い所は途中で欠けることがある旨だけ出す。点は 8 個まで（サーバーの上限）。
 5. **背景色を選んで送信** … グリーン（既定）/ ブルー / マゼンタ。送信ボタンが押せるのは
    「アップロード完了」かつ「点が 1 つ以上」かつ「今の点の一覧のプレビューが出ていて `X-Object-Present: true`」かつ「まだ送っていない」とき。
@@ -521,11 +540,19 @@ UUID v4 を組み立てる。
 
 ## ホーム画面の見た目（index.html / css/site.css）
 
-- ファーストビューの大半を写真・動画の選択エリアにした「即スタート」型。説明は見出しと1行、
-  使い方は1行の番号付きリストだけにしている。制限は「写真」「動画」の札を付けて1行ずつ分ける。
-- 右側（スマホでは下）に切り抜きの例を「写真」「動画」の順に並べる（それぞれ 切り抜き前 → 後）。写真は透明、
-  動画は単色の背景で仕上がることが見て分かるようにしている。動画の例は自動再生（ミュート・ループ）で、
-  後の動画を前の動画の再生位置に合わせ続ける。「動きを減らす」設定では自動再生せず、再生ボタンを出す。
+文字を減らし、余白を広げた構成（仕様: `docs/superpowers/specs/2026-12-13-soft-look-design.md`）。上から次の順に 1 本の中央の列に並べる。
+
+- **最初の画面**（`.start`。`min-height: 80svh`）: 見出し（h1「難しい操作は必要なし！背景を簡単に消そう！」）→ 1 行の説明 →
+  キーウィ（`#start-kiwi`。スマホ 120px、幅 860px 以上で 200px）→ 選択エリア（`#start-zone`）→
+  `<details class="start-details">`「くわしく」（対応形式と制限を「写真」「動画」の札を付けて 1 行ずつ。たたんである）→ エラー（`#start-error`）。
+  手順の番号付きリストと特徴の 4 項目は無くした
+- **例**（`.section` の中）: `.showcase` の行を 2 つ、写真（`#example-photo`）→ 動画（`#example-video`）の順に左右交互に並べる
+  （動画の行は `.showcase-reverse`。スマホでは縦に積む）。行ごとに見出しと 1 行の説明、切り抜き前 → 後の組（`.example`）。
+  写真は透明、動画は単色の背景で仕上がることが見て分かるようにしている。`figcaption` は無く、見出しと説明が `.showcase-text` にある。
+  動画の例は自動再生（ミュート・ループ）で、後の動画を前の動画の再生位置に合わせ続ける。「動きを減らす」設定では自動再生せず、再生ボタンを出す。
+  再生できないときは `home.js` が `#example-video` の行ごと隠す（写真の行だけが残る）
+- 余白: `site.css` の本文の行間は 1.8、セクションの上下は 56px（幅 860px 以上で 96px）
+- 見出しや説明の折り返しは `.nobr`（`white-space: nowrap` の span）で文節ごとに区切る。文言を変えるときは区切りも見直す
 - 「ここにドラッグ＆ドロップもできます」はマウス操作の端末（`hover: hover` かつ `pointer: fine`）でだけ表示する。
 
 ## キーウィ（js/kiwi.js / css/kiwi.css）
@@ -552,7 +579,7 @@ UUID v4 を組み立てる。
 
 | 場所 | 出す | 出さない |
 |---|---|---|
-| ホーム（`#start-kiwi`） | 開始の箱の上に立つ（待機中のしぐさをときどき入れる）。ファイルを選ぶと走って去る | |
+| ホーム（`#start-kiwi`。スマホ 120px・幅 860px 以上で 200px） | 開始の箱の上に立つ（待機中のしぐさをときどき入れる）。ファイルを選ぶと走って去る | |
 | 写真の編集（`.edit-kiwi`） | 画像を読み込み中… / 保存用の画像を作成中… / 時間が経ったため、写真を送り直しています… / 保存しました（保存が終わると 2 回跳ね（1 秒で 2 回）、1 秒後に文言と一緒に消す。新しい状態表示が来たら、古い表示の消去は無視する） | 切り抜き中… / 切り抜きを更新中… / ダウンロード準備中…（オーナー判断で 2026-12-13 に外した） |
 | 動画のプレビュー（フレームの上の「切り抜きの準備中…」の表示の中。`.vprepare-kiwi`） | 切り抜きの準備中です… | 切り抜きを計算中… / プレビューを準備し直しています…（この表示が出ず、フレームはタップできるままのため） |
 | 動画の書き出しの結果（`#job-kiwi`。結果の欄の中で、`.vwait` の外） | 書き出しの間（待機中〜仕上げ中）はその場で走る。完了で 2 回跳ねて（1 秒で 2 回）から立ち、そのまま残す。失敗・消えた（lost）ではしょんぼり。完了の知らせが何度届いても跳ねるのは最初の 1 度だけ。画面が幅 900px 以上のときは、キーウィの分だけ結果の動画の高さを下げて収める。やり直しで隠し、次の書き出しでまた走る | |

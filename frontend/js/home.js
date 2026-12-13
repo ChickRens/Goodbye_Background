@@ -4,9 +4,9 @@
  *   - 動画(1本)     → handoff.js に保存して video.html へ（js/video/page.js が取り出して範囲の選択から始める）
  * 写真と動画を一緒に選んだとき・動画を2本以上選んだときは、移動せずにエリアの下で選び直してもらう。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.8.2';
-import { trackVisit } from './visit.js?v=1.8.2';
-import { mountKiwi } from './kiwi.js?v=1.8.2';
+import { saveFiles, saveVideo } from './handoff.js?v=1.8.3';
+import { trackVisit } from './visit.js?v=1.8.3';
+import { mountKiwi } from './kiwi.js?v=1.8.3';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();

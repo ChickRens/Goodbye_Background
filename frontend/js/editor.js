@@ -6,10 +6,10 @@ import {
   saveImage,
   getCompletedImage,
   uploadImage,
-} from './api.js?v=1.8.2';
-import { createCanvasController } from './canvas.js?v=1.8.2';
-import { showToast } from './toast.js?v=1.8.2';
-import { mountKiwi, KIWI_HOP_SECONDS } from './kiwi.js?v=1.8.2';
+} from './api.js?v=1.8.3';
+import { createCanvasController } from './canvas.js?v=1.8.3';
+import { showToast } from './toast.js?v=1.8.3';
+import { mountKiwi, KIWI_HOP_SECONDS } from './kiwi.js?v=1.8.3';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
