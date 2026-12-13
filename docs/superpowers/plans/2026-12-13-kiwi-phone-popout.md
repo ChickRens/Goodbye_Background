@@ -19,11 +19,11 @@
 ## Global Constraints
 
 - 外部の動きのライブラリ（Rive など）は入れない。追加で読み込む画像・動画ファイルも作らない（森とキーウィはコードで描く）。
-- 演出はページを開くたびに 1 回だけ。全部で約 2.5 秒にする。段階の時刻は次のとおり（秒）。
-  - 写真: 0〜0.5
-  - 点線: 0.5〜1.2
-  - 跳ぶ: 1.2〜2.2（= `KIWI_HOP_SECONDS` の 1.0 秒）
-  - 2.2 以降は立つ
+- 演出はページを開くたびに 1 回だけ。全部で 3 秒にする。段階の時刻は次のとおり（秒）。
+  - 写真: 0〜0.6
+  - 点線: 0.6〜2.0
+  - 跳ぶ: 2.0〜3.0（= `KIWI_HOP_SECONDS` の 1.0 秒）
+  - 3.0 以降は立つ
 - 演出の途中でもボタン・選択エリアはいつでも押せる。
 - **スマホは残り、画面には森だけが残る**。キーウィだけがスマホから出る。
 - `prefers-reduced-motion: reduce` では動かさない。最初から最後の場面（スマホに森だけ、キーウィは手前に立つ）を出す。
@@ -95,7 +95,7 @@
   - `kiwi.js` の `kiwiSvg`、`mountKiwi`（戻り値は `{ setPose, destroy }`）、`KIWI_HOP_SECONDS`（1.0）。
   - Task 1 の `forestSvg`。
 - Produces:
-  - `export const POPOUT_TIMES = Object.freeze({ trace: 0.5, jump: 1.2, done: 2.2 })`（各段階が始まる秒）
+  - `export const POPOUT_TIMES = Object.freeze({ trace: 0.6, jump: 2.0, done: 3.0 })`（各段階が始まる秒）
   - `export function popoutState(t: number) => { phase: 'photo' | 'trace' | 'jump' | 'done', trace: number /*0〜1*/, jump: number /*0〜1*/, kiwiInPhone: boolean }`
   - `export function popoutJumpPos(p: number /*0〜1*/) => { x: number, y: number, scale: number }`
     - 舞台（`.start-stage`）の中の位置を、幅・高さに対する割合（0〜1）で返す。`scale` は着地後の大きさを 1 とした大きさ。
@@ -129,11 +129,11 @@
 // 段階
 eq(popoutState(0).phase, 'photo'); eq(popoutState(0).kiwiInPhone, true);
 eq(popoutState(-1).phase, 'photo');
-eq(popoutState(0.5).phase, 'trace'); near(popoutState(0.5).trace, 0);
-near(popoutState(0.85).trace, 0.5);
-eq(popoutState(1.2).phase, 'jump'); near(popoutState(1.2).jump, 0); eq(popoutState(1.2).kiwiInPhone, false);
-near(popoutState(1.7).jump, 0.5);
-eq(popoutState(2.2).phase, 'done'); eq(popoutState(99).phase, 'done');
+eq(popoutState(0.6).phase, 'trace'); near(popoutState(0.6).trace, 0);
+near(popoutState(1.3).trace, 0.5);
+eq(popoutState(2.0).phase, 'jump'); near(popoutState(2.0).jump, 0); eq(popoutState(2.0).kiwiInPhone, false);
+near(popoutState(2.5).jump, 0.5);
+eq(popoutState(3.0).phase, 'done'); eq(popoutState(99).phase, 'done');
 eq(POPOUT_TIMES.done - POPOUT_TIMES.jump, KIWI_HOP_SECONDS);
 // 跳ぶ道筋: 終点は大きさ 1、真ん中は両端より上（y が小さい）
 near(popoutJumpPos(1).scale, 1);
@@ -143,7 +143,7 @@ ok(popoutJumpPos(0).scale < 1);
 ok(phoneSvg({ ground: 'light' }).includes('data-part="phone-kiwi"'));
 ok(phoneSvg({ ground: 'light' }).includes('data-part="outline"'));
 // mountPopout（withFake で rAF を手で進める）
-//  - 普通: 1.3 秒進めると画面の中のキーウィと点線が隠れ、kiwiEl が見えている。2.3 秒で kiwiEl が着地の位置（popoutJumpPos(1)）
+//  - 普通: 2.1 秒進めると画面の中のキーウィと点線が隠れ、kiwiEl が見えている。3.1 秒で kiwiEl が着地の位置（popoutJumpPos(1)）
 //  - finish(): どの時点で呼んでも最後の場面になり、予約中の rAF が 0 本。2 回呼んでも例外が出ない
 //  - reduced: mount 直後から最後の場面、rAF の予約 0 本
 //  - document.hidden: true にして visibilitychange を送ると最後の場面、rAF 0 本
@@ -202,12 +202,12 @@ ok(phoneSvg({ ground: 'light' }).includes('data-part="outline"'));
   Node + Playwright で index.html を開き、次を確かめる。
   - 1280×800 で、舞台が見出しより左にある（`stage.right <= h1.left`）。
   - 375×667 で、舞台が見出しの下・説明の上にあり、`.start-zone-title` の下端が 667 以内（Review Focus 1）。
-  - 320・375・1280 の幅で、0.3 秒・1.5 秒・3 秒の各時点に `scrollWidth <= innerWidth`（Review Focus 4）。
-  - 3 秒後に、画面の中のキーウィが消え、`#start-kiwi` が見えていて、着地の位置で舞台の中に収まっている。
+  - 320・375・1280 の幅で、0.3 秒・2.5 秒・4 秒の各時点に `scrollWidth <= innerWidth`（Review Focus 4）。
+  - 4 秒後に、画面の中のキーウィが消え、`#start-kiwi` が見えていて、着地の位置で舞台の中に収まっている。
   - `reducedMotion: 'reduce'` で開いた直後から、最後の場面になっている。
   - 1.5 秒の時点で `setInputFiles('#start-input', <kiwi-example-before.png の絶対パス>)` すると、app.html に移る。移る前に `#start-kiwi` に `is-running` が付く（Review Focus 2）。
   - 4 ページでコンソールエラーが 0 件。
-  - ライト・ダーク × 375・1280 の 3 秒後のスクリーンショットと、1280 の 1.5 秒の時点のスクリーンショットを撮って目で見る。
+  - ライト・ダーク × 375・1280 の 4 秒後のスクリーンショットと、1280 の 2.5 秒の時点のスクリーンショットを撮って目で見る。
     - スマホの枠が見えて浮いていないこと（Review Focus 5）。
     - キーウィが森の画面から出て、手前に立っていること。
   - `node scripts/contrast.mjs` → 0。
