@@ -80,7 +80,7 @@ JS の `import` で番号がそろっていないと、同じファイルが別�
 `@font-face` と `--font-body` は全ページが読む `css/tokens.css` にあり、`font-display: swap`。外部サービスからは読み込まず、
 `assets/fonts/mplus-rounded-1c-{500,800}.woff2` を自前で置く（4 つの HTML に `<link rel="preload">` もある）。
 
-- woff2 は**サイトで使う文字だけ**を切り出してある（1 本 100KB 前後）。作るのは `scripts/fonts/subset.py`
+- woff2 は**サイトで使う文字だけ**を切り出してある（1 本 120〜130KB 前後。500 が約 123KB、800 が約 133KB）。作るのは `scripts/fonts/subset.py`
   （`pip install fonttools brotli`。元の ttf は初回に google/fonts の固定コミットから取得し、`scripts/fonts/src/`（git 管理外）に置く）。
 - **`frontend/` の html・js・css の文言を変えたら**: `python3 scripts/fonts/subset.py` で作り直し、
   `python3 scripts/fonts/subset.py --check` で足りない文字が無いか確かめる（あれば終了コード 1）。woff2 も一緒にコミットする。

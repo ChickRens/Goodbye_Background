@@ -349,7 +349,8 @@ h1, h2, h3 {
     font-size: 0.875rem;
 }
 
-.start-details summary { cursor: pointer; }
+/* 押す高さは 44px 以上（文字は小さいまま、上下の余白で確保） */
+.start-details summary { cursor: pointer; padding: 12px 0; }
 
 .start-details .start-zone-limits { max-width: 28rem; margin-left: auto; margin-right: auto; }
 
@@ -404,7 +405,7 @@ h1, h2, h3 {
 
 .showcase + p { margin-top: 56px; }
 
-/* 文節の途中で折り返さないための塊（auto-phrase が「追いかけて」を割るため手で区切る） */
+/* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
 .nobr { display: inline-block; }
 
 @media (min-width: 860px) {

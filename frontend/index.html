@@ -70,8 +70,8 @@
 <main>
   <section class="start">
     <div class="wrap start-main">
-      <h1>難しい操作は必要なし！背景を簡単に消そう！</h1>
-      <p class="muted">写真も動画も、残したいところをタップするだけ。登録はいりません。</p>
+      <h1><span class="nobr">難しい操作は必要なし！</span><span class="nobr">背景を簡単に消そう！</span></h1>
+      <p class="muted"><span class="nobr">写真も動画も、</span><span class="nobr">残したいところを</span><span class="nobr">タップするだけ。</span><span class="nobr">登録はいりません。</span></p>
       <!-- エリア全体が label なので、どこを押してもファイル選択が開く。ドロップも受け付ける(js/home.js)。
            写真なら app.html、動画なら video.html へ、ブラウザ内に一時保存して渡す(js/handoff.js) -->
       <!-- キーウィの置き場（飾り）。枠の上のふちに乗って立つ。label の外に置き、クリックを受けない（css/site.css） -->
@@ -95,10 +95,10 @@
   <section class="section">
     <div class="wrap">
       <!-- 例と特徴を左右交互に並べる。例は写真と動画で仕上がりが違う（写真は透明、動画は単色の背景）ので両方見せる -->
-      <div class="showcase" id="example-photo" aria-label="切り抜きの例（写真）">
+      <div class="showcase" id="example-photo">
         <div class="showcase-text">
           <h2>何通りでも切り抜ける</h2>
-          <p>同じ写真から、残したい対象ごとに別々の切り抜きを作れます。</p>
+          <p><span class="nobr">同じ写真から、</span><span class="nobr">残したい対象ごとに</span><span class="nobr">別々の切り抜きを</span><span class="nobr">作れます。</span></p>
         </div>
         <figure class="example">
           <div class="example-pair">
@@ -111,7 +111,7 @@
 
       <!-- 例の動画は git 管理（assets/kiwi-example-before.mp4 / kiwi-example-after.mp4）。
            再生できないときは js/home.js が見出しと説明ごとこの行を隠す。前後の2本は再生位置をそろえて流す -->
-      <div class="showcase showcase-reverse" id="example-video" aria-label="切り抜きの例（動画）">
+      <div class="showcase showcase-reverse" id="example-video">
         <div class="showcase-text">
           <h2>10秒の動画も</h2>
           <p><span class="nobr">タップしたものを最後まで追いかけて、</span><span class="nobr">背景を単色に置き換えます。</span></p>
@@ -133,7 +133,7 @@
         </figure>
       </div>
 
-      <p class="small muted">アップロードした写真・動画の扱いは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
+      <p class="small muted">アップロードした写真・動画の扱いは<a class="nobr" href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
     </div>
   </section>
 </main>
