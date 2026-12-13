@@ -7,9 +7,9 @@
  * 仕様: docs/superpowers/specs/2026-11-09-video-multi-frame-prompts-design.md §6
  */
 
-import { createFramePreview } from './preview.js?v=1.8.5';
-import { MAX_FRAMES, allFramesReady, buildPrompts, canAddFrame, formatFrameTime } from './frames.js?v=1.8.5';
-import { toJobTime } from './trim.js?v=1.8.5';
+import { createFramePreview } from './preview.js?v=1.8.6';
+import { MAX_FRAMES, allFramesReady, buildPrompts, canAddFrame, formatFrameTime } from './frames.js?v=1.8.6';
+import { toJobTime } from './trim.js?v=1.8.6';
 
 /**
  * @param {Object} opts

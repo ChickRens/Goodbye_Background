@@ -6,9 +6,9 @@ import {
   saveImage,
   getCompletedImage,
   uploadImage,
-} from './api.js?v=1.8.5';
-import { createCanvasController } from './canvas.js?v=1.8.5';
-import { showToast } from './toast.js?v=1.8.5';
+} from './api.js?v=1.8.6';
+import { createCanvasController } from './canvas.js?v=1.8.6';
+import { showToast } from './toast.js?v=1.8.6';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
