@@ -84,7 +84,9 @@ zone.addEventListener('drop', (evt) => {
 });
 
 // 戻るボタンでキャッシュから表示されたとき、処理中の表示を消す（演出はやり直さない。キーウィは手前に立つ）
-window.addEventListener('pageshow', () => {
+// 初めて開いたときの pageshow（load の直後）では何もしない。跳んでいる途中の hop を止めてしまうため
+window.addEventListener('pageshow', (evt) => {
+  if (!evt.persisted) return;
   zone.classList.remove('is-busy');
   kiwiEl.classList.remove('is-running');
   kiwi.setPose('stand');
