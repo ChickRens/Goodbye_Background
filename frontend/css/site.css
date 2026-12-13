@@ -246,7 +246,7 @@ h1, h2, h3 {
 }
 
 .start h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { margin: 12px 0 24px; }
+.start h1 + p { margin: 12px 0 24px; word-break: auto-phrase; text-wrap: balance; }
 
 /* 写真・動画の選択エリア。アプリのドロップエリアと同じ見た目にして「ここに入れる」と一目で分かるようにする。
    エリア全体が <label> なので、どこを押してもファイル選択が開く。ドラッグ＆ドロップも受け付ける(js/home.js) */
@@ -400,9 +400,12 @@ h1, h2, h3 {
 .showcase + .showcase { margin-top: 56px; }
 
 .showcase-text h2 { font-size: 1.35rem; margin-bottom: 8px; }
-.showcase-text p { margin: 0; color: var(--ink-muted); text-wrap: pretty; word-break: auto-phrase; }
+.showcase-text p { margin: 0; color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
 
 .showcase + p { margin-top: 56px; }
+
+/* 文節の途中で折り返さないための塊（auto-phrase が「追いかけて」を割るため手で区切る） */
+.nobr { display: inline-block; }
 
 @media (min-width: 860px) {
     .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
