@@ -6,7 +6,7 @@
  */
 import { saveFiles, saveVideo } from './handoff.js?v=1.8.6';
 import { trackVisit } from './visit.js?v=1.8.6';
-import { mountKiwi } from './kiwi.js?v=1.8.6';
+import { mountPopout } from './popout.js?v=1.8.6';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
@@ -14,13 +14,13 @@ trackVisit();
 const zone = document.getElementById('start-zone');
 const input = document.getElementById('start-input');
 const errorEl = document.getElementById('start-error');
-const kiwiEl = document.getElementById('start-kiwi');
 
-// 枠の上に立つキーウィ。地面の影だけダークモードに合わせる（色そのものは変えない。表示中の切り替えには追従しない）
-const kiwi = mountKiwi(kiwiEl, {
-  pose: 'stand',
+// 演出: スマホの写真からキーウィが切り抜かれて飛び出し、手前に立つ（1 回だけ。js/popout.js）。
+// 地面の影だけダークモードに合わせる（色そのものは変えない。表示中の切り替えには追従しない）
+const popout = mountPopout(document.getElementById('start-stage'), {
   ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
 });
+const { kiwiEl, kiwi } = popout;
 
 // iPhone などで file.type が空のことがあるので、拡張子でも見分ける
 const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov)$/i;
@@ -52,7 +52,9 @@ async function start(fileList) {
 
   errorEl.hidden = true;
   zone.classList.add('is-busy');
-  // 選んだら、キーウィが右へ走って出ていく（動きを減らす設定では CSS が動かさない）
+  // 選んだら、キーウィが右へ走って出ていく（動きを減らす設定では CSS が動かさない）。
+  // 演出の途中なら先に最後の場面にして、跳ぶ位置の計算と走り去る動きがぶつからないようにする
+  popout.finish();
   kiwi.setPose('run');
   kiwiEl.classList.add('is-running');
   // 受け渡しに失敗したら、移動先の画面でその旨を伝えて選び直してもらう
@@ -81,11 +83,11 @@ zone.addEventListener('drop', (evt) => {
   start(evt.dataTransfer.files);
 });
 
-// 戻るボタンでキャッシュから表示されたとき、処理中の表示を消す
+// 戻るボタンでキャッシュから表示されたとき、処理中の表示を消す（演出はやり直さない。キーウィは手前に立つ）
 window.addEventListener('pageshow', () => {
   zone.classList.remove('is-busy');
-  kiwi.setPose('stand');
   kiwiEl.classList.remove('is-running');
+  kiwi.setPose('stand');
 });
 
 // ---------- 切り抜きの例（動画） ----------

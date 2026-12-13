@@ -244,14 +244,37 @@ h1, h2, h3 {
     padding: 88px 0;
 }
 
-/* 1 列・中央寄せ。文字を減らして余白で見せる */
+/* スマホ（860px 未満）: 1 列・中央寄せ。上から 見出し → 舞台（スマホとキーウィ）→ 説明 → 選択エリア → くわしく。
+   HTML の順（見出し・説明・舞台・選択エリア…）は変えず、grid-template-areas で並べ替える。
+   ボタンが最初の画面から押し出されないよう、上下の余白と選択エリアの高さを詰める */
 .start-main {
     max-width: 640px;
     text-align: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "title"
+        "stage"
+        "lead"
+        "zone"
+        "details"
+        "error";
 }
 
-.start h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { margin: 20px 0 48px; word-break: auto-phrase; text-wrap: balance; }
+.start h1 { grid-area: title; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.start h1 + p { grid-area: lead; margin: 12px 0 20px; word-break: auto-phrase; text-wrap: balance; }
+.start-stage { grid-area: stage; }
+.start-zone { grid-area: zone; }
+.start-details { grid-area: details; }
+.start-error { grid-area: error; }
+
+/* 演出の舞台（js/popout.js が正方形にし、中にスマホと手前のキーウィを割合で置く）。ここでは幅だけ決める。
+   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは受けない */
+.start-stage {
+    width: calc(min(30svh, 220px) / 0.92);
+    margin: 16px auto 0;
+    pointer-events: none;
+}
 
 /* 写真・動画の選択エリア。アプリのドロップエリアと同じ見た目にして「ここに入れる」と一目で分かるようにする。
    エリア全体が <label> なので、どこを押してもファイル選択が開く。ドラッグ＆ドロップも受け付ける(js/home.js) */
@@ -361,18 +384,14 @@ h1, h2, h3 {
 
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
 
-/* 枠の上のふちに乗って立つキーウィ（飾り）。枠（label）の外・直前に置き、流れの中で自分の高さを取るので
-   上の文言には重ならない。足が枠の上の線に載るよう、下を少し枠に食い込ませる。クリックは受けない */
+/* 演出で飛び出して手前に立つキーウィ（js/popout.js が作る #start-kiwi）。位置・幅は popout.js が舞台に対する割合で書く。
+   スマホの絵より手前に描く。クリックは受けない */
 .start .start-kiwi {
-    display: block;
-    width: 120px;
-    margin: 0 auto -18px;
     pointer-events: none;
-    position: relative; /* 枠より手前に描いて、足が線の上に見えるようにする */
     z-index: 1;
 }
 
-/* 選んだら右へ走って出ていく（home.js が is-running を付ける） */
+/* 選んだら右へ走って出ていく（home.js が popout の finish() の後に is-running を付ける） */
 .start .start-kiwi.is-running {
     transform: translateX(120vw);
     transition: transform 0.6s ease-in;
@@ -382,12 +401,43 @@ h1, h2, h3 {
     .start .start-kiwi.is-running { transform: none; transition: none; }
 }
 
-@media (min-width: 860px) {
-    .start .start-kiwi { width: 200px; margin-bottom: -30px; }
-}
-
 /* 走って出ていく間に横スクロールが出ないようにする */
 .start { overflow-x: clip; }
+
+/* 並びの切り替え（上の各部品の既定より後に置いて上書きする） */
+@media (max-width: 859.98px) {
+    .start { padding: 28px 0 40px; min-height: 0; }
+    .start-zone { min-height: 0; padding: 24px 20px; }
+    .start-details { margin-top: 8px; }
+}
+
+/* パソコン（860px 以上）: 左の列に舞台、右の列に 見出し → 説明 → 選択エリア → くわしく（左寄せ）。
+   舞台は右の列の高さいっぱいの行にまたがり、上下の中央に置く。スマホの高さは 420px（狭い幅では縮める） */
+@media (min-width: 860px) {
+    .start-main {
+        max-width: var(--max);
+        text-align: left;
+        grid-template-columns: auto minmax(0, 1fr);
+        /* 上下の空き行（.）で右の列を舞台の高さの中で上下中央にそろえる */
+        grid-template-areas:
+            "stage ."
+            "stage title"
+            "stage lead"
+            "stage zone"
+            "stage details"
+            "stage error"
+            "stage .";
+        grid-template-rows: 1fr repeat(5, auto) 1fr;
+        column-gap: clamp(24px, 4vw, 64px);
+    }
+    .start-stage {
+        width: min(calc(420px / 0.92), 38vw);
+        margin: 0;
+        align-self: center;
+    }
+    .start h1 + p { margin: 20px 0 40px; }
+    .start-details .start-zone-limits { margin-left: 0; }
+}
 
 .start-error {
     margin: 8px 0 0;

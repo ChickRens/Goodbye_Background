@@ -72,10 +72,11 @@
     <div class="wrap start-main">
       <h1><span class="nobr">難しい操作は必要なし！</span><span class="nobr">背景を簡単に消そう！</span></h1>
       <p class="muted"><span class="nobr">写真も動画も、</span><span class="nobr">残したいところを</span><span class="nobr">タップするだけ。</span><span class="nobr">登録はいりません。</span></p>
+      <!-- 演出の舞台（飾り）。スマホの写真からキーウィが切り抜かれて飛び出し、手前に立つ。中身は js/popout.js が作る。
+           HTML の順は 見出し・説明・舞台・選択エリアのまま、並びは css/site.css の grid で切り替える -->
+      <div class="start-stage" id="start-stage" aria-hidden="true"></div>
       <!-- エリア全体が label なので、どこを押してもファイル選択が開く。ドロップも受け付ける(js/home.js)。
            写真なら app.html、動画なら video.html へ、ブラウザ内に一時保存して渡す(js/handoff.js) -->
-      <!-- キーウィの置き場（飾り）。枠の上のふちに乗って立つ。label の外に置き、クリックを受けない（css/site.css） -->
-      <span class="start-kiwi kiwi" id="start-kiwi" aria-hidden="true"></span>
       <label class="start-zone" id="start-zone">
         <input class="start-input" id="start-input" type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.m4v,.mov" multiple />
         <span class="start-zone-title">写真・動画を選んで始める</span>
