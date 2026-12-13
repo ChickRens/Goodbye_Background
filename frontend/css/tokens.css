@@ -44,6 +44,9 @@
     --line: hsl(194 45% 86%);         /* 区切り線・枠 */
     --blue: hsl(194 100% 68%);        /* ボタン・選択中の「塗り」（キーウィと同じ色）。文字には使わない */
     --blue-hover: hsl(194 100% 60%);
+    --blue-edge: hsl(200 100% 61%);   /* 塗りのボタンの下のふち（kiwi.js の seam と同じ。飾りなので文字の組み合わせには入れない） */
+    --surface-edge: hsl(194 35% 76%); /* 白い面・枠だけのボタンの下のふち */
+    --radius-button: 16px;            /* ボタンの角丸（site.css と style.css で共通） */
     --blue-soft: hsl(194 100% 94%);   /* 水色の薄い面（ドロップエリアなど） */
     --blue-soft-hover: hsl(194 100% 89%);
     --on-blue: hsl(200 50% 14%);      /* --blue の上の文字（濃い紺） */
@@ -103,6 +106,8 @@
         --line: hsl(197 20% 24%);
         --blue: hsl(194 100% 68%);
         --blue-hover: hsl(194 100% 76%);
+        --blue-edge: hsl(200 100% 61%);
+        --surface-edge: hsl(197 18% 8%);
         --blue-soft: hsl(194 50% 20%);
         --blue-soft-hover: hsl(194 50% 25%);
         --on-blue: hsl(200 50% 10%);

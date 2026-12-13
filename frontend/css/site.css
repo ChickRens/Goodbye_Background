@@ -89,7 +89,7 @@ a:hover { color: var(--accent-text-hover); }
     justify-content: center;
     min-height: var(--touch);
     padding: 0 24px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-button);
     border: 2px solid var(--blue);
     font: inherit;
     font-weight: 700;
@@ -98,9 +98,11 @@ a:hover { color: var(--accent-text-hover); }
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+/* 立体のふち: box-shadow なのでレイアウトの高さは変わらない。押すとふちの分だけ下がる */
 .btn-primary {
     background: var(--blue);
     color: var(--on-blue);
+    box-shadow: 0 4px 0 var(--blue-edge);
 }
 
 .btn-primary:hover {
@@ -112,12 +114,17 @@ a:hover { color: var(--accent-text-hover); }
 .btn-secondary {
     background: var(--surface);
     color: var(--accent-text);
+    box-shadow: 0 4px 0 var(--surface-edge);
 }
 
 .btn-secondary:hover {
     background: var(--blue-soft);
     color: var(--accent-text-hover);
 }
+
+.btn-primary:active { box-shadow: 0 0 0 var(--blue-edge); }
+.btn-secondary:active { box-shadow: 0 0 0 var(--surface-edge); }
+.btn:active { transform: translateY(4px); }
 
 .btn-large {
     min-height: 56px;
@@ -201,6 +208,9 @@ h1, h2, h3 {
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
+    /* 下がる動きも付けない（ふちはそのまま見える） */
+    .btn:active,
+    .start-zone:active .start-zone-title { transform: none; }
 }
 
 /* ---------- 共通部品: 特徴リスト / 手順リスト ---------- */
@@ -313,11 +323,17 @@ h1, h2, h3 {
     align-items: center;
     min-height: 56px;
     padding: 0 32px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-button);
     background: var(--blue);
     color: var(--on-blue);
     font-size: 1.1rem;
     font-weight: 700;
+    box-shadow: 0 4px 0 var(--blue-edge);
+}
+
+.start-zone:active .start-zone-title {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--blue-edge);
 }
 
 .start-zone:hover .start-zone-title { background: var(--blue-hover); }

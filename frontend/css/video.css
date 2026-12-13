@@ -194,11 +194,22 @@
     align-items: center;
     min-height: 52px;
     padding: 0 32px;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-button);
     background: var(--primary);
     color: var(--on-blue);
     font-size: 1.05rem;
     font-weight: 700;
+    box-shadow: 0 4px 0 var(--blue-edge);
+}
+
+/* 押すとふちの分だけ下がる（label の中の span なので親の :active で動かす） */
+.vselect:active .vselect-title {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--blue-edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vselect:active .vselect-title { transform: none; }
 }
 
 .vselect:hover .vselect-title {
