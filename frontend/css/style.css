@@ -162,7 +162,7 @@ button {
     transform: scale(0.97);
 }
 
-/* 立体: 角丸 16px・下のふち・押すと下がる。ふちは box-shadow なのでレイアウトの高さは変わらない */
+/* 立体: 角丸 16px・下のふち。ふちは box-shadow なのでレイアウトの高さは変わらない */
 .icon-btn:not(.history-btn),
 .primary-btn,
 .ghost-btn {
@@ -174,15 +174,18 @@ button {
     box-shadow: 0 4px 0 var(--blue-edge);
 }
 
-.icon-btn:not(.history-btn):active:not(:disabled),
-.primary-btn:active:not(:disabled),
-.ghost-btn:active:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: 0 0 0 var(--surface-edge);
-}
+/* 押すと下がる。動きを減らす設定のときは下がらない（ふちはそのまま見える） */
+@media (prefers-reduced-motion: no-preference) {
+    .icon-btn:not(.history-btn):active:not(:disabled),
+    .primary-btn:active:not(:disabled),
+    .ghost-btn:active:not(:disabled) {
+        transform: translateY(4px);
+        box-shadow: 0 0 0 var(--surface-edge);
+    }
 
-.primary-btn:active:not(:disabled) {
-    box-shadow: 0 0 0 var(--blue-edge);
+    .primary-btn:active:not(:disabled) {
+        box-shadow: 0 0 0 var(--blue-edge);
+    }
 }
 
 .primary-btn {
@@ -202,12 +205,6 @@ button {
     opacity: 0.4;
     cursor: not-allowed;
     box-shadow: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .icon-btn:not(.history-btn):active,
-    .primary-btn:active,
-    .ghost-btn:active { transform: none; }
 }
 
 /* ---------- Dropzone (画像が1枚も無い間だけ表示する大きい入口) ---------- */

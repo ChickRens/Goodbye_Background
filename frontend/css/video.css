@@ -202,14 +202,12 @@
     box-shadow: 0 4px 0 var(--blue-edge);
 }
 
-/* 押すとふちの分だけ下がる（label の中の span なので親の :active で動かす） */
-.vselect:active .vselect-title {
-    transform: translateY(4px);
-    box-shadow: 0 0 0 var(--blue-edge);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .vselect:active .vselect-title { transform: none; }
+/* 押すとふちの分だけ下がる（label の中の span なので親の :active で動かす）。動きを減らす設定のときは下がらない */
+@media (prefers-reduced-motion: no-preference) {
+    .vselect:active .vselect-title {
+        transform: translateY(4px);
+        box-shadow: 0 0 0 var(--blue-edge);
+    }
 }
 
 .vselect:hover .vselect-title {
