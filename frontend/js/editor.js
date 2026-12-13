@@ -6,10 +6,10 @@ import {
   saveImage,
   getCompletedImage,
   uploadImage,
-} from './api.js?v=1.8.1';
-import { createCanvasController } from './canvas.js?v=1.8.1';
-import { showToast } from './toast.js?v=1.8.1';
-import { mountKiwi, KIWI_HOP_SECONDS } from './kiwi.js?v=1.8.1';
+} from './api.js?v=1.8.2';
+import { createCanvasController } from './canvas.js?v=1.8.2';
+import { showToast } from './toast.js?v=1.8.2';
+import { mountKiwi, KIWI_HOP_SECONDS } from './kiwi.js?v=1.8.2';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
@@ -343,7 +343,7 @@ export function initEditor({ store, elements }) {
     try {
       const { imageId: completedImageId } = await saveImage(session.sessionId);
       store.updateSession(localId, { touchedAt: Date.now() });
-      setStatus('ダウンロード準備中…', { kiwi: 'run' });
+      setStatus('ダウンロード準備中…'); // オーナー判断（2026-12-13）: ここではキーウィを出さない
       const blob = await getCompletedImage(completedImageId);
 
       // 保存中に別の画像へ切り替えられていても、ファイルはできているのでダウンロードする
