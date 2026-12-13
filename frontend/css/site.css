@@ -44,8 +44,13 @@ a:hover { color: var(--accent-text-hover); }
     padding: 0 var(--gutter);
 }
 
+/* 幅 360px 未満は 16px のまま（文節の塊が 1 行に収まる幅を残す） */
+@media (min-width: 360px) {
+    :root { --gutter: 20px; }
+}
+
 @media (min-width: 720px) {
-    :root { --gutter: 32px; }
+    :root { --gutter: 48px; }
 }
 
 /* ---------- Header ---------- */
@@ -59,7 +64,7 @@ a:hover { color: var(--accent-text-hover); }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 60px;
+    min-height: 72px;
 }
 
 .wordmark {
@@ -177,11 +182,11 @@ h1, h2, h3 {
 }
 
 .section {
-    padding: 56px 0;
+    padding: 88px 0;
 }
 
 @media (min-width: 860px) {
-    .section { padding: 96px 0; }
+    .section { padding: 144px 0; }
 }
 
 .section + .section {
@@ -201,7 +206,7 @@ h1, h2, h3 {
 .site-footer {
     border-top: 1px solid var(--line);
     background: var(--surface);
-    padding: 24px 0;
+    padding: 40px 0;
     font-size: 0.875rem;
     color: var(--ink-muted);
 }
@@ -236,7 +241,7 @@ h1, h2, h3 {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 56px 0;
+    padding: 88px 0;
 }
 
 /* 1 列・中央寄せ。文字を減らして余白で見せる */
@@ -246,7 +251,7 @@ h1, h2, h3 {
 }
 
 .start h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { margin: 12px 0 24px; word-break: auto-phrase; text-wrap: balance; }
+.start h1 + p { margin: 20px 0 48px; word-break: auto-phrase; text-wrap: balance; }
 
 /* 写真・動画の選択エリア。アプリのドロップエリアと同じ見た目にして「ここに入れる」と一目で分かるようにする。
    エリア全体が <label> なので、どこを押してもファイル選択が開く。ドラッグ＆ドロップも受け付ける(js/home.js) */
@@ -256,8 +261,8 @@ h1, h2, h3 {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 200px;
-    padding: 24px;
+    min-height: 240px;
+    padding: 40px 24px;
     border: 2px dashed var(--blue);
     border-radius: 12px;
     background: var(--blue-soft);
@@ -344,7 +349,7 @@ h1, h2, h3 {
 
 /* 「くわしく」。閉じた状態で始め、開くと制限の 2 行が出る（▸ は summary の既定の印） */
 .start-details {
-    margin-top: 16px;
+    margin-top: 24px;
     color: var(--ink-muted);
     font-size: 0.875rem;
 }
@@ -394,24 +399,24 @@ h1, h2, h3 {
 /* 例と特徴の行。スマホは文字が上・例が下、パソコンは 2 列で、2 行目は左右を入れ替える */
 .showcase {
     display: grid;
-    gap: 24px;
+    gap: 32px;
     align-items: center;
 }
 
-.showcase + .showcase { margin-top: 56px; }
+.showcase + .showcase { margin-top: 88px; }
 
-.showcase-text h2 { font-size: 1.35rem; margin-bottom: 8px; }
+.showcase-text h2 { font-size: 1.35rem; margin-bottom: 16px; }
 .showcase-text p { margin: 0; color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
 
-.showcase + p { margin-top: 56px; }
+.showcase + p { margin-top: 88px; }
 
 /* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
 .nobr { display: inline-block; }
 
 @media (min-width: 860px) {
-    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
-    .showcase + .showcase { margin-top: 96px; }
-    .showcase + p { margin-top: 96px; }
+    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 96px; }
+    .showcase + .showcase { margin-top: 144px; }
+    .showcase + p { margin-top: 144px; }
     .showcase-reverse .showcase-text { order: 2; }
 }
 
@@ -450,12 +455,12 @@ h1, h2, h3 {
    ========================================================== */
 .doc {
     max-width: 44rem; /* 日本語で1行が長くなりすぎない幅 */
-    padding-top: 40px;
-    padding-bottom: 64px;
+    padding-top: 64px;
+    padding-bottom: 96px;
 }
 
 .doc h1 { font-size: 1.6rem; margin-bottom: 8px; }
-.doc h2 { font-size: 1.1rem; margin: 32px 0 4px; }
+.doc h2 { font-size: 1.1rem; margin: 48px 0 8px; }
 .doc p, .doc li { color: var(--ink-muted); }
 .doc ul { margin: 0; padding-left: 1.4em; }
 .doc .doc-meta { font-size: 0.875rem; margin: 0 0 24px; }
