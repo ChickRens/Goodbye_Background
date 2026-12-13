@@ -6,10 +6,9 @@ import {
   saveImage,
   getCompletedImage,
   uploadImage,
-} from './api.js?v=1.8.4';
-import { createCanvasController } from './canvas.js?v=1.8.4';
-import { showToast } from './toast.js?v=1.8.4';
-import { mountKiwi, KIWI_HOP_SECONDS } from './kiwi.js?v=1.8.4';
+} from './api.js?v=1.8.5';
+import { createCanvasController } from './canvas.js?v=1.8.5';
+import { showToast } from './toast.js?v=1.8.5';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
@@ -58,7 +57,6 @@ export function initEditor({ store, elements }) {
     redoBtn,
     saveBtn,
     statusEl,
-    kiwiEl,
     emptyHintEl,
     editorSectionEl,
   } = elements;
@@ -71,16 +69,11 @@ export function initEditor({ store, elements }) {
 
   // 処理中の表示文言。空のときは renderStatus が「次にすること」の案内を代わりに出す
   let statusText = '';
-  // statusText に添えるキーウィの動き（false なら添えない）。表示中の文言と必ず対にする（renderStatus で一緒に反映する）
-  let statusKiwi = false;
   // setStatus を呼ぶたびに増える番号。遅れて文言を消すタイマーが、新しい表示を消さないために使う
   let statusSeq = 0;
-  // kiwi に最後に渡した pose。同じ pose のまま再描画しても渡し直さない
-  // （hop は終わると kiwi が自分で stand に戻るので、渡し直すと 1 秒の間にもう一度跳ねてしまう）
-  let appliedPose = 'stand';
-
-  // 帯は暗い紺（ライト・ダークとも）なので、影は明るい色にして帯の上で見えるようにする。mountKiwi は 1 回だけ
-  const kiwi = mountKiwi(kiwiEl, { pose: 'stand', ground: 'light' });
+  // 「保存しました」を出しておく時間
+  const SAVED_STATUS_MS = 1000;
+  // オーナー判断（2026-12-13）: 編集画面の帯にはキーウィを出さない（待ち時間・保存完了とも。文言だけ）
 
   // 編集中の操作(タップ・元に戻す等)が期限切れで失敗した写真。送り直したときにその旨を伝える
   const expiredDuringEdit = new Set();
@@ -154,7 +147,7 @@ export function initEditor({ store, elements }) {
       session = store.getSession(localId);
     }
 
-    setStatus('画像を読み込み中…', { kiwi: 'run' });
+    setStatus('画像を読み込み中…');
 
     let url = null;
     let adopted = false;
@@ -339,20 +332,20 @@ export function initEditor({ store, elements }) {
 
     const fileName = session.file ? session.file.name : null;
     store.updateSession(localId, { busy: true, status: 'saving' });
-    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）', { kiwi: 'run' });
+    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）');
     try {
       const { imageId: completedImageId } = await saveImage(session.sessionId);
       store.updateSession(localId, { touchedAt: Date.now() });
-      setStatus('ダウンロード準備中…'); // オーナー判断（2026-12-13）: ここではキーウィを出さない
+      setStatus('ダウンロード準備中…');
       const blob = await getCompletedImage(completedImageId);
 
       // 保存中に別の画像へ切り替えられていても、ファイルはできているのでダウンロードする
       store.updateSession(localId, { status: 'saved' });
       if (localId === currentLocalId) {
-        setStatus('保存しました', { kiwi: 'hop' });
+        setStatus('保存しました');
         const seq = statusSeq;
-        // 跳ね終わったら帯を消す。その間に別の表示に変わっていたら（別の写真・再保存など）消さない
-        setTimeout(() => { if (seq === statusSeq) setStatus(''); }, KIWI_HOP_SECONDS * 1000);
+        // 少し出してから帯を消す。その間に別の表示に変わっていたら（別の写真・再保存など）消さない
+        setTimeout(() => { if (seq === statusSeq) setStatus(''); }, SAVED_STATUS_MS);
       }
       showToast({ type: 'success', message: fileName ? `${fileName} の保存が完了しました` : '保存が完了しました' });
       triggerDownload(blob, fileName);
@@ -402,7 +395,7 @@ export function initEditor({ store, elements }) {
     // 編集中の操作が期限切れで失敗した場合（handleExpired）は、その操作が反映されていないことを必ず伝える
     const lostAction = expiredDuringEdit.delete(localId);
     store.updateSession(localId, { busy: true });
-    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…', { kiwi: 'run' });
+    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…');
     try {
       const { sessionId, imageId } = await uploadImage(session.file);
       store.updateSession(localId, {
@@ -449,11 +442,9 @@ export function initEditor({ store, elements }) {
     }
   }
 
-  // kiwi に 'run'（走る: 読み込み・保存の待ち時間）か 'hop'（跳ねる: 保存完了）を渡すと文言の横にキーウィを出す
-  function setStatus(text, { kiwi = false } = {}) {
+  function setStatus(text) {
     statusSeq += 1;
     statusText = text;
-    statusKiwi = kiwi;
     renderStatus();
   }
 
@@ -461,8 +452,6 @@ export function initEditor({ store, elements }) {
   // 1点目を置いたあとは案内を消して、画像を見やすくする。
   function renderStatus() {
     let text = statusText;
-    // 案内（text が空のときの代替）にはキーウィを付けない
-    const showKiwi = statusKiwi && !!statusText;
     if (!text) {
       const session = currentLocalId ? store.getSession(currentLocalId) : null;
       if (session && session.status !== 'saving' && session.points.length === 0) {
@@ -470,15 +459,6 @@ export function initEditor({ store, elements }) {
       }
     }
     if (statusEl.textContent !== text) statusEl.textContent = text;
-    statusEl.classList.toggle('has-kiwi', showKiwi);
-    kiwiEl.hidden = !showKiwi;
-    const pose = showKiwi ? statusKiwi : 'stand';
-    if (pose !== appliedPose) {
-      appliedPose = pose;
-      kiwi.setPose(pose);
-    }
-    // 帯は中央寄せで幅が文言で変わるので、キーウィを帯の左端に合わせる
-    if (showKiwi) kiwiEl.style.left = `${statusEl.offsetLeft}px`;
   }
 
   /** 開いている写真が削除されて、開くものが無くなったときに編集画面を閉じる */
@@ -486,12 +466,7 @@ export function initEditor({ store, elements }) {
     currentLocalId = null;
     controller.reset();
     statusText = '';
-    statusKiwi = false;
     statusEl.textContent = '';
-    statusEl.classList.remove('has-kiwi');
-    kiwiEl.hidden = true;
-    appliedPose = 'stand';
-    kiwi.setPose('stand');
     editorSectionEl.hidden = true;
     emptyHintEl.hidden = false;
   }

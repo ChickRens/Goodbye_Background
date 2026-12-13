@@ -543,25 +543,6 @@ button {
     display: none;
 }
 
-/* キーウィ（待ち時間）を帯の左端に重ねる間だけ、文言が重ならないよう左に余白を取る */
-.edit-status.has-kiwi {
-    padding-left: 52px;
-}
-
-.edit-kiwi {
-    /* 左端の位置は editor.js が帯に合わせて決める。帯の上下中央（帯の高さは約 36px、キーウィは 44px 幅で約 35px） */
-    position: absolute;
-    top: calc(var(--space-4) + 1px);
-    z-index: 3;
-    width: 44px;
-    margin-left: 6px;
-    pointer-events: none;
-}
-
-.edit-kiwi[hidden] {
-    display: none;
-}
-
 .edit-toolbar {
     display: flex;
     align-items: center;

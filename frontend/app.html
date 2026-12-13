@@ -10,11 +10,10 @@
 <meta name="robots" content="noindex, follow" />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.8.4" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.8.4" />
-<link rel="stylesheet" href="css/style.css?v=1.8.4" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.8.4" />
-<link rel="stylesheet" href="css/kiwi.css?v=1.8.4" />
+<link rel="stylesheet" href="css/tokens.css?v=1.8.5" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.8.5" />
+<link rel="stylesheet" href="css/style.css?v=1.8.5" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.8.5" />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/png" href="assets/favicon-48.png" sizes="48x48" />
 <link rel="icon" type="image/png" href="assets/favicon-192.png" sizes="192x192" />
@@ -66,8 +65,6 @@
   <section id="editor" class="editor" hidden>
     <div class="edit-canvas-wrap">
       <!-- 画像の上端に重ねて出す案内・処理状況。空のときは非表示(CSS の :empty) -->
-      <!-- 待ち時間のキーウィ（飾り）。帯の左端に重ねる。.edit-status の中に入れると :empty が効かなくなるので外に置く -->
-      <span id="edit-kiwi" class="edit-kiwi kiwi" aria-hidden="true" hidden></span>
       <p id="edit-status" class="edit-status" role="status" aria-live="polite"></p>
       <canvas id="edit-canvas" role="img" aria-label="切り抜き編集中の画像。タップした位置を残す／消す対象として指定できます"></canvas>
     </div>
@@ -97,6 +94,6 @@
   </section>
 </div>
 
-<script type="module" src="js/app.js?v=1.8.4"></script>
+<script type="module" src="js/app.js?v=1.8.5"></script>
 </body>
 </html>
