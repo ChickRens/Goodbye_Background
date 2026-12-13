@@ -3,7 +3,7 @@
 //   video   … 動画の例「切り抜く前」1280×720・30fps・5 秒の MP4 → frontend/assets/kiwi-example-before.mp4（ffmpeg が要る）
 //   favicon … キーウィの頭だけのアイコン一式（favicon.ico・assets/favicon-{48,192}.png・apple-touch-icon.png・video-favicon.png）
 // 自分で静的サーバー（リポジトリ直下を配信）を立て、Playwright の chromium のページで
-// frontend/js/kiwi.js と scripts/kiwi/forest.js を import して SVG を作り、PNG に描く。
+// frontend/js/kiwi.js と frontend/js/forest.js を import して SVG を作り、PNG に描く。
 // 乱数は種を固定したもの（forest.js）だけなので、同じコマンドはバイト単位で同じ PNG を書き出す。
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -73,7 +73,7 @@ async function svgToPng(page, svg, width, height, out, { transparent = false } =
 async function buildSvg(page, mode, opts) {
   return page.evaluate(async ({ mode, opts }) => {
     const { kiwiSvg } = await import('/js/kiwi.js');
-    const { forestSvg } = await import('/scripts/kiwi/forest.js');
+    const { forestSvg } = await import('/js/forest.js');
     const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     if (mode === 'photo') {
       const { width: W, height: H } = opts;
@@ -163,7 +163,7 @@ async function renderVideo() {
       // 森（奥・手前）は 1 回だけ作ってページに置き、キーウィの <g> だけ毎コマ入れ替える
       await page.setViewportSize({ width: W, height: H });
       await page.evaluate(async ({ W, H }) => {
-        const { forestSvg } = await import('/scripts/kiwi/forest.js');
+        const { forestSvg } = await import('/js/forest.js');
         const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
         document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
           + `<g>${inner(forestSvg({ width: W, height: H, layer: 'back' }))}</g><g id="kiwi-layer"></g>`

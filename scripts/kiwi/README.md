@@ -18,7 +18,7 @@
 | `node scripts/kiwi/render.mjs video` | `frontend/assets/kiwi-example-before.mp4`（1280×720・30fps・5 秒 150 コマ・H.264・yuv420p・faststart。約 170KB） |
 | `node scripts/kiwi/render.mjs favicon` | `frontend/favicon.ico`、`frontend/assets/favicon-{48,192}.png`、`apple-touch-icon.png`、`frontend/video-favicon.png` |
 
-- 自分で静的サーバーを立て、ブラウザのページで `frontend/js/kiwi.js`（キーウィ）と `scripts/kiwi/forest.js`（森）を import して描く。
+- 自分で静的サーバーを立て、ブラウザのページで `frontend/js/kiwi.js`（キーウィ）と `frontend/js/forest.js`（森）を import して描く。
 - 乱数は種を固定した自前のものだけ使うので、同じコマンドは同じ絵を書き出す（動画は全コマの PNG がバイト単位で同じ。MP4 も同じ）。
 - 動画は、キーウィが体の中心を画面の左端に置いた状態から始まり（体の前半分・頭・くちばしが見える）、等速で走って最後のコマでしっぽまで右端の外に出る。
   サイズは約 2MB 以下にする（超えたら `render.mjs` の `-crf` を上げる）。
