@@ -108,9 +108,28 @@ button {
     .app-header:has(.app-header-nav) h1 { font-size: 0.85rem; }
 }
 
+/* ロゴ: キーウィの絵 + 主役の色の太字（site.css の .wordmark と同じ見た目） */
 .app-home-link {
-    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent-text);
     text-decoration: none;
+}
+
+.app-home-link::before {
+    content: "";
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    background: url("../assets/favicon-48.png") center / contain no-repeat;
+}
+
+.app-home-link { white-space: nowrap; }
+
+@media (max-width: 420px) {
+    .app-home-link { gap: 6px; }
+    .app-home-link::before { width: 22px; height: 22px; }
 }
 
 .app-home-link:hover {
@@ -120,10 +139,10 @@ button {
 
 .app-header h1 {
     font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
+    font-size: 1.1rem;
+    font-weight: 800;
     margin: 0;
-    letter-spacing: 0.01em;
+    letter-spacing: -0.01em;
 }
 
 .icon-btn,
@@ -192,7 +211,7 @@ button {
     background: var(--primary);
     color: var(--on-blue);
     border-color: var(--primary);
-    font-weight: 700;
+    font-weight: 800;
 }
 
 .ghost-btn {
@@ -210,21 +229,55 @@ button {
 /* ---------- Dropzone (画像が1枚も無い間だけ表示する大きい入口) ---------- */
 .dropzone {
     margin: var(--space-4) var(--space-4) 0;
-    /* ホーム画面の入口と同じ見た目にして、「ここに写真を入れる」と分かるようにする */
-    border: 2px dashed var(--primary);
+    /* ホーム画面の入口と同じ見た目（白い面・グレーの点線・中に主役の色のボタンとキーウィ）にして、
+       「ここに写真を入れる」と分かるようにする */
+    border: 2px dashed var(--border);
     border-radius: var(--radius-lg);
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-4) var(--space-6);
     text-align: center;
-    color: var(--text);
+    color: var(--text-muted);
     line-height: 1.8;
     cursor: pointer;
-    background: var(--blue-soft);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .dropzone:hover,
 .dropzone.is-dragover {
-    background: var(--blue-soft-hover);
+    background: var(--blue-soft);
+    border-color: var(--primary);
+}
+
+.dropzone p { margin: 0; font-size: 0.9rem; }
+
+/* 写真が無い間に立って待つキーウィ（js/app.js が mountKiwi する。飾り） */
+.dropzone-kiwi { width: 112px; }
+
+/* 中の「写真を選ぶ」はボタンの見た目だけ（押すのは .dropzone 全体。js/strip.js） */
+.dropzone-cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 32px;
+    border-radius: var(--radius-button);
+    background: var(--primary);
+    color: var(--on-blue);
+    font-size: 1.05rem;
+    font-weight: 800;
+    box-shadow: 0 4px 0 var(--blue-edge);
+}
+
+.dropzone:hover .dropzone-cta { background: var(--blue-hover); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .dropzone:active .dropzone-cta {
+        transform: translateY(4px);
+        box-shadow: 0 0 0 var(--blue-edge);
+    }
 }
 
 /* ---------- Strip (画像が1枚でもあれば表示する小さい一覧) ---------- */
@@ -300,9 +353,9 @@ button {
     flex-shrink: 0;
     height: 60px;
     padding: 0 var(--space-4);
-    border: 2px dashed var(--primary);
+    border: 2px dashed var(--border);
     border-radius: var(--radius-md);
-    background: var(--blue-soft);
+    background: var(--surface);
     color: var(--accent-text);
     font-size: 0.95rem;
     font-weight: 700;
@@ -316,7 +369,8 @@ button {
 
 .strip-add:hover,
 .strip-add.is-dragover {
-    background: var(--blue-soft-hover);
+    background: var(--blue-soft);
+    border-color: var(--primary);
 }
 
 .strip-add:active {
@@ -670,6 +724,39 @@ button {
     padding: 0 var(--space-5);
 }
 
+/* 読み込み・保存の待ち時間に保存ボタンの左で走るキーウィ（js/editor.js） */
+.edit-kiwi {
+    flex-shrink: 0;
+    width: 44px;
+    pointer-events: none;
+}
+
+/* スマホの幅では 1 行に収まらず保存ボタンが画面の外へ出ていたので、2 段にする。
+   上の段は 残す/消す と 戻す/やり直す、下の段は幅いっぱいの保存ボタン（とキーウィ） */
+@media (max-width: 480px) {
+    .edit-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .edit-toolbar .mode-switch {
+        flex: 1;
+    }
+
+    .edit-toolbar .spacer {
+        flex-basis: 100%;
+        height: 0;
+    }
+
+    #save-btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .edit-kiwi {
+        width: 40px;
+    }
+}
+
 [hidden] {
     display: none !important;
 }
@@ -731,6 +818,14 @@ button {
     mask-repeat: no-repeat;
     -webkit-mask-position: center;
     mask-position: center;
+}
+
+/* success・danger のトーストでアイコンの代わりに出すキーウィ（js/toast.js） */
+.toast-kiwi {
+    flex-shrink: 0;
+    width: 44px;
+    margin: -2px 0 -4px -4px;
+    pointer-events: none;
 }
 
 .toast-body {

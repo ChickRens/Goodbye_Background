@@ -6,18 +6,22 @@
  * 起動時に、リロード前の写真をブラウザ内の保存(js/persist.js)から復元し、
  * ホーム画面で選ばれた写真があれば strip に流し込む。各モジュールの詳細は frontend/README.md を参照。
  */
-import { createStore } from './store.js?v=1.8.7';
-import { initStrip } from './strip.js?v=1.8.7';
-import { initEditor } from './editor.js?v=1.8.7';
-import { takeFiles } from './handoff.js?v=1.8.7';
-import { showToast } from './toast.js?v=1.8.7';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.8.7';
-import { trackVisit } from './visit.js?v=1.8.7';
+import { createStore } from './store.js?v=1.9.0';
+import { initStrip } from './strip.js?v=1.9.0';
+import { initEditor } from './editor.js?v=1.9.0';
+import { takeFiles } from './handoff.js?v=1.9.0';
+import { showToast } from './toast.js?v=1.9.0';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.9.0';
+import { trackVisit } from './visit.js?v=1.9.0';
+import { mountKiwi } from './kiwi.js?v=1.9.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
 
 const store = createStore();
+
+// 写真が無い間、選択エリアで立って待つキーウィ（エリアが隠れている間は kiwi.js が止める）
+mountKiwi(document.getElementById('dropzone-kiwi'), { pose: 'stand' });
 
 const editor = initEditor({
   store,
@@ -28,6 +32,7 @@ const editor = initEditor({
     redoBtn: document.getElementById('redo-btn'),
     saveBtn: document.getElementById('save-btn'),
     statusEl: document.getElementById('edit-status'),
+    kiwiEl: document.getElementById('edit-kiwi'),
     emptyHintEl: document.getElementById('empty-hint'),
     editorSectionEl: document.getElementById('editor'),
   },

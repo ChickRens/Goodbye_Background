@@ -46,11 +46,11 @@
 </script>
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.8.7" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.8.7" />
-<link rel="stylesheet" href="css/site.css?v=1.8.7" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.8.7" />
-<link rel="stylesheet" href="css/kiwi.css?v=1.8.7" />
+<link rel="stylesheet" href="css/tokens.css?v=1.9.0" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.9.0" />
+<link rel="stylesheet" href="css/site.css?v=1.9.0" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.9.0" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.9.0" />
 </head>
 <body>
 <header class="site-header">
@@ -115,18 +115,20 @@
       <div class="showcase showcase-reverse" id="example-video">
         <div class="showcase-text">
           <h2>10秒の動画も</h2>
-          <p><span class="nobr">タップしたものを最後まで追いかけて、</span><span class="nobr">背景を単色に置き換えます。</span></p>
+          <p><span class="nobr">タップしたものを最後まで追いかけて、</span><span class="nobr">背景をグリーンバックなどの</span><span class="nobr">単色に置き換えます。</span></p>
         </div>
         <figure class="example">
           <div class="example-pair">
             <div class="photo example-video-frame">
-              <video autoplay muted loop playsinline preload="auto" aria-label="森の中を走るキーウィの動画">
+              <video autoplay muted loop playsinline preload="auto" poster="assets/kiwi-example-before-poster.webp" aria-label="森の中を走るキーウィの動画">
                 <source src="assets/kiwi-example-before.mp4" type="video/mp4" />
               </video>
             </div>
             <svg class="example-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <!-- 仕上がりはグリーンバック（動画編集アプリで合成する用の単色）。そう読めるよう札を付ける -->
             <div class="photo example-video-frame">
-              <video autoplay muted loop playsinline preload="auto" aria-label="切り抜き後の動画: キーウィだけが残り、背景が単色に置き換わっている">
+              <span class="example-tag">グリーンバック</span>
+              <video autoplay muted loop playsinline preload="auto" poster="assets/kiwi-example-after-poster.webp" aria-label="切り抜き後の動画: キーウィだけが残り、背景が単色に置き換わっている">
                 <source src="assets/kiwi-example-after.mp4" type="video/mp4" />
               </video>
             </div>
@@ -145,6 +147,6 @@
     <a href="privacy.html">プライバシーポリシー</a>
   </div>
 </footer>
-<script type="module" src="js/home.js?v=1.8.7"></script>
+<script type="module" src="js/home.js?v=1.9.0"></script>
 </body>
 </html>

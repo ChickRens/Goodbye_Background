@@ -2,8 +2,8 @@
 // 時刻 → 段階（popoutState）・跳ぶ道筋（popoutJumpPos）・スマホの絵（phoneSvg）は純粋関数。画面で動かす mountPopout だけが DOM を触る。
 // 飛び出したキーウィは kiwi.js の mountKiwi で動かす（跳ぶ間は 'hop'、その後は自分で 'stand' に戻る）。
 // 色はスマホの枠だけ tokens.css の変数（--phone-frame・--surface）。画面の中は写真なので森・キーウィの色のまま。
-import { KIWI_HOP_SECONDS, kiwiSvg, mountKiwi } from './kiwi.js?v=1.8.7';
-import { forestSvg } from './forest.js?v=1.8.7';
+import { KIWI_HOP_SECONDS, kiwiSvg, mountKiwi } from './kiwi.js?v=1.9.0';
+import { forestSvg } from './forest.js?v=1.9.0';
 
 // 各段階が始まる秒（写真 0〜0.6、点線 0.6〜2.0、跳ぶ 2.0〜3.0、以後は立つ）
 export const POPOUT_TIMES = Object.freeze({ trace: 0.6, jump: 2.0, done: 2.0 + KIWI_HOP_SECONDS });

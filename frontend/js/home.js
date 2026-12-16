@@ -4,9 +4,9 @@
  *   - 動画(1本)     → handoff.js に保存して video.html へ（js/video/page.js が取り出して範囲の選択から始める）
  * 写真と動画を一緒に選んだとき・動画を2本以上選んだときは、移動せずにエリアの下で選び直してもらう。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.8.7';
-import { trackVisit } from './visit.js?v=1.8.7';
-import { mountPopout } from './popout.js?v=1.8.7';
+import { saveFiles, saveVideo } from './handoff.js?v=1.9.0';
+import { trackVisit } from './visit.js?v=1.9.0';
+import { mountPopout } from './popout.js?v=1.9.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
@@ -96,6 +96,8 @@ window.addEventListener('pageshow', (evt) => {
 // 例の動画(assets/kiwi-example-*.mp4)が置かれていない・再生できないときは、
 // 壊れた枠を見せないよう、動画の例をまるごと隠す（写真の例だけが残る）
 const videoExample = document.getElementById('example-video');
+// 動画の例を止めて見せるときのコマ（秒）。poster の画像もこの時刻で書き出している（frontend/README.md「ファイル構成」）
+const EXAMPLE_STILL_SECONDS = 1.5;
 if (videoExample) {
   const videos = videoExample.querySelectorAll('video');
   const hide = () => { videoExample.hidden = true; };
@@ -111,6 +113,11 @@ if (videoExample) {
       v.removeAttribute('autoplay');
       v.pause();
       v.controls = true;
+      // 止めて見せるコマは、キーウィが枠の中に全身入っている所（最初のコマはキーウィが左端で切れている）。
+      // 再生前は同じコマの poster（assets/kiwi-example-*-poster.webp）が出ている
+      const seek = () => { if (v.paused && v.currentTime === 0) v.currentTime = EXAMPLE_STILL_SECONDS; };
+      if (v.readyState >= 1) seek();
+      else v.addEventListener('loadedmetadata', seek, { once: true });
     }
   } else if (videos.length === 2) {
     // 切り抜き前と後を同じ瞬間で見比べられるよう、後の動画を前の動画の再生位置に合わせ続ける

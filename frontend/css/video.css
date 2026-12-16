@@ -164,9 +164,9 @@
 .vselect {
     width: 100%;
     min-height: 220px;
-    border: 2px dashed var(--primary);
+    border: 2px dashed var(--border);
     border-radius: var(--radius-lg);
-    background: var(--blue-soft);
+    background: var(--surface);
     color: var(--accent-text);
     font: inherit;
     cursor: pointer;
@@ -180,9 +180,13 @@
 }
 
 .vselect:hover {
-    background: var(--blue-soft-hover);
+    background: var(--blue-soft);
+    border-color: var(--primary);
     border-style: solid;
 }
+
+/* 動画が無い間に立って待つキーウィ（js/video/page.js が mountKiwi する。飾り） */
+.vselect-kiwi { width: 104px; }
 
 .vselect:disabled {
     opacity: 0.4;
@@ -201,7 +205,7 @@
     background: var(--primary);
     color: var(--on-blue);
     font-size: 1.05rem;
-    font-weight: 700;
+    font-weight: 800;
     box-shadow: 0 4px 0 var(--blue-edge);
 }
 
@@ -262,9 +266,9 @@
     gap: 4px;
     min-height: 36px;
     padding: 0 14px;
-    border: 1.5px dashed var(--primary);
+    border: 1.5px dashed var(--border);
     border-radius: 999px;
-    background: var(--blue-soft);
+    background: var(--surface);
     color: var(--accent-text);
     font: inherit;
     font-size: 0.85rem;
@@ -273,7 +277,8 @@
 }
 
 .frame-add:hover:not(:disabled) {
-    background: var(--blue-soft-hover);
+    background: var(--blue-soft);
+    border-color: var(--primary);
     border-style: solid;
 }
 
@@ -773,6 +778,13 @@
     margin: 0;
     font-size: 0.95rem;
     font-weight: 600;
+}
+
+/* 完成したら跳ねるキーウィ（js/video/page.js）。ダウンロードの上に置く */
+.vdone-kiwi {
+    justify-self: center;
+    width: 72px;
+    margin-bottom: 4px;
 }
 
 .vdone {

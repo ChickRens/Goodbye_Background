@@ -10,10 +10,11 @@
 <meta name="robots" content="noindex, follow" />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.8.7" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.8.7" />
-<link rel="stylesheet" href="css/style.css?v=1.8.7" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.8.7" />
+<link rel="stylesheet" href="css/tokens.css?v=1.9.0" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.9.0" />
+<link rel="stylesheet" href="css/style.css?v=1.9.0" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.9.0" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.9.0" />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/png" href="assets/favicon-48.png" sizes="48x48" />
 <link rel="icon" type="image/png" href="assets/favicon-192.png" sizes="192x192" />
@@ -38,8 +39,11 @@
   <input id="file-input" type="file" accept="image/*" multiple hidden />
 
   <!-- 画像が1枚も無い間はこちらを大きく表示する -->
+  <!-- 立って待つキーウィ（飾り）・ボタンの見た目の「写真を選ぶ」・説明。押すのはエリア全体（js/strip.js） -->
   <div id="dropzone" class="dropzone">
-    <p>タップして画像を選択（複数選択可）<br />またはここにドラッグ＆ドロップ</p>
+    <span id="dropzone-kiwi" class="dropzone-kiwi kiwi" aria-hidden="true"></span>
+    <span class="dropzone-cta">写真を選ぶ</span>
+    <p>複数選択できます<br />ここにドラッグ＆ドロップもできます</p>
   </div>
 
   <!-- 画像が1枚でもあればこちら（小さいストリップ）に切り替わる -->
@@ -88,12 +92,14 @@
           <span class="btn-label">やり直す</span>
         </button>
         <span class="spacer"></span>
+        <!-- 読み込み・保存の待ち時間に走るキーウィ（飾り）。画像の上には重ねない（オーナー判断 2026-12-13）ので、下のバーに置く -->
+        <span id="edit-kiwi" class="edit-kiwi kiwi" aria-hidden="true" hidden></span>
         <button id="save-btn" type="button" class="primary-btn">保存</button>
       </div>
     </div>
   </section>
 </div>
 
-<script type="module" src="js/app.js?v=1.8.7"></script>
+<script type="module" src="js/app.js?v=1.9.0"></script>
 </body>
 </html>

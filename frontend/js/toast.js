@@ -8,7 +8,11 @@
  *
  * 読み上げ: danger/warning は role="alert"（即時に読み上げ）、
  * info/success は role="status"（読み上げ中の内容を遮らない）。
+ *
+ * success と danger はアイコンの代わりにキーウィを出す（success は跳ねて喜ぶ、danger はしょんぼり）。
+ * キーウィは飾り（aria-hidden）。カードが消えるときに destroy する。
  */
+import { mountKiwi } from './kiwi.js?v=1.9.0';
 
 /**
  * mask-image をインラインスタイルとして直接設定する。
@@ -33,8 +37,8 @@ function applyMaskIcon(el, path) {
 const TYPE_CONFIG = {
   info: { colorVar: '--info', icon: 'assets/info.svg', role: 'status' },
   warning: { colorVar: '--warning', icon: 'assets/warning.svg', role: 'alert' },
-  danger: { colorVar: '--danger', icon: 'assets/danger.svg', role: 'alert' },
-  success: { colorVar: '--success', icon: 'assets/success.svg', role: 'status' },
+  danger: { colorVar: '--danger', icon: 'assets/danger.svg', role: 'alert', kiwi: 'sad' },
+  success: { colorVar: '--success', icon: 'assets/success.svg', role: 'status', kiwi: 'hop' },
 };
 
 const CLOSE_ICON = 'assets/X.svg';
@@ -79,11 +83,20 @@ export function showToast({ type = 'info', message, code = null }) {
   card.setAttribute('role', config.role);
   card.style.setProperty('--toast-accent', `var(${config.colorVar})`);
 
-  const icon = document.createElement('span');
-  icon.className = 'toast-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  applyMaskIcon(icon, config.icon);
-  card.appendChild(icon);
+  let kiwi = null;
+  if (config.kiwi) {
+    const kiwiEl = document.createElement('span');
+    kiwiEl.className = 'toast-kiwi';
+    kiwiEl.setAttribute('aria-hidden', 'true');
+    card.appendChild(kiwiEl);
+    kiwi = mountKiwi(kiwiEl, { pose: config.kiwi });
+  } else {
+    const icon = document.createElement('span');
+    icon.className = 'toast-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    applyMaskIcon(icon, config.icon);
+    card.appendChild(icon);
+  }
 
   const body = document.createElement('div');
   body.className = 'toast-body';
@@ -141,8 +154,12 @@ export function showToast({ type = 'info', message, code = null }) {
 
     // タブが非表示のときなど transitionend が来ないことがあるので、
     // タイマーでも確実に取り除く（remove() は2回呼んでも害はない）
-    card.addEventListener('transitionend', () => card.remove(), { once: true });
-    setTimeout(() => card.remove(), LEAVE_TRANSITION_MS + 100);
+    const removeCard = () => {
+      card.remove();
+      if (kiwi) { kiwi.destroy(); kiwi = null; }
+    };
+    card.addEventListener('transitionend', removeCard, { once: true });
+    setTimeout(removeCard, LEAVE_TRANSITION_MS + 100);
   }
 
   closeBtn.addEventListener('click', dismiss);
