@@ -21,8 +21,8 @@
 <ul id="results"></ul>
 <p id="summary"></p>
 <script type="module">
-  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.9.0';
-  import { POPOUT_TIMES, popoutState, popoutJumpPos, phoneSvg, mountPopout } from './popout.js?v=1.9.0';
+  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.9.1';
+  import { POPOUT_TIMES, popoutState, popoutJumpPos, phoneSvg, mountPopout } from './popout.js?v=1.9.1';
 
 
   // mountKiwi 用の偽物: rAF は手で進める（予約中の本数を数える）、matchMedia・IntersectionObserver も差し替える
@@ -74,12 +74,12 @@
   const atLanding = (p) => { const end = popoutJumpPos(1); return [r3(parseFloat(p.kiwiEl.style.left) / 100) === r3(end.x), r3(parseFloat(p.kiwiEl.style.top) / 100) === r3(end.y), p.kiwiEl.style.transform]; };
 
   const cases = [
-    ['走りの値はオーナーが決めたもの', () => KIWI_RUN,
-      { cycle: 0.42, bounce: 7, squash: 1, lean: 11, rock: 1, headBob: 4, headLag: 25, tailWag: 7,
-        stride: 54, lift: 24, toe: 16, dust: true, shadowOn: true, blink: true }],
+    ['走りの値（2026-12-17 にオーナーの「躍動感を」で調整したもの）', () => KIWI_RUN,
+      { cycle: 0.36, bounce: 11, squash: 9, lean: 14, rock: 3, headBob: 6, headLag: 25, tailWag: 16,
+        stride: 60, lift: 28, toe: 22, dust: true, shadowOn: true, blink: true }],
     ['t=0 は着地: 体は地面の高さ', () => kiwiPose(0).bodyY, 0],
-    ['1/4 周期で体がいちばん高い', () => Math.round(kiwiPose(KIWI_RUN.cycle / 4).bodyY), -7],
-    ['前のめりは 11° を中心に ±1°', () => [0, 0.1, 0.2, 0.3].every(t => Math.abs(kiwiPose(t).lean - 11) <= 1), true],
+    ['1/4 周期で体がいちばん高い', () => Math.round(kiwiPose(KIWI_RUN.cycle / 4).bodyY), -11],
+    ['前のめりは 14° を中心に ±3°', () => [0, 0.1, 0.2, 0.3].every(t => Math.abs(kiwiPose(t).lean - 14) <= 3), true],
     ['足は地面より下に行かない', () => Array.from({ length: 50 }, (_, i) => kiwiPose(i * 0.01)).every(p => p.feet.every(f => f.y <= 250)), true],
     ['2 本の足は逆の位相（片方が上がると片方は地面）', () => { const p = kiwiPose(KIWI_RUN.cycle / 4); return [p.feet[0].y < 250, p.feet[1].y === 250]; }, [true, true]],
     ['まばたきは 2.6 秒ごとの 0.14 秒だけ', () => [kiwiPose(0.07).blink > 0.9, kiwiPose(1).blink, kiwiPose(2.67).blink > 0.9], [true, 0, true]],
@@ -88,7 +88,8 @@
     ['体の色・くちばしの色・境目の線の色', () => ['hsl(194 100% 68%)', 'hsl(32 100% 66%)', 'hsl(200 100% 61%)'].every(c => kiwiSvg().includes(c)), true],
     ['表示範囲は固定', () => kiwiSvg().includes(`viewBox="${KIWI_VIEWBOX}"`), true],
     ['飾りなので aria-hidden', () => kiwiSvg().includes('aria-hidden="true"'), true],
-    ['立ち姿は時刻で体が動かない（まばたきだけ）', () => kiwiSvg({ t: 0.5 }) === kiwiSvg({ t: 1.5 }), true],
+    ['立ち姿は息だけ（4 秒まで体の高さ・前のめりは動かず、大きさの変化は 3% 以内）', () => Array.from({ length: 400 }, (_, i) => kiwiStandPose(i * 0.01)).every(p => p.bodyY === 0 && p.lean === 0 && Math.abs(p.sy - 1) < 0.03 && Math.abs(p.sx - 1) < 0.03), true],
+    ['立ち姿は息で時刻ごとに形が変わる', () => kiwiSvg({ t: 0.6 }) !== kiwiSvg({ t: 1.8 }), true],
     ['左向きは左右反転の transform が付く', () => kiwiSvg({ facing: -1 }).includes('scale(-1 1)'), true],
     ['土ぼこりは着地の直後だけ（t=0.05 で出て、着地から 0.42 秒を過ぎた粒は消える）', () => [kiwiSvg({ pose: 'run', t: 0.05 }).includes('hsl(40 100% 88%)'), kiwiSvg({ pose: 'stand', t: 0.05 }).includes('hsl(40 100% 88%)')], [true, false]],
     ['紺の地では影を暗い色に', () => [kiwiSvg({ ground: 'dark' }).includes('hsl(222 100% 12%)'), kiwiSvg().includes('hsl(214 100% 88%)')], [true, true]],
@@ -133,16 +134,19 @@
       k1.destroy(); k2.destroy(); el2.remove(); return r;
     }), [true, true, true]],
     ['跳ねる長さと最初のしぐさの時刻', () => [KIWI_HOP_SECONDS, KIWI_IDLE_FIRST], [1, 4]],
-    ['立ち姿は 4 秒まで今と同じ（例の画像が変わらない）', () => [0, 1, 2.5, 3.99].every(t => { const p = kiwiStandPose(t); return p.bodyY === 0 && p.lean === 0 && p.headRot === 0 && p.tail === 0 && p.headY === 0; }), true],
-    ['30 秒の間に首かしげ（くちばしが上: headRot < -8）とつつき（lean > 15 かつ headRot > 20）が両方出る', () => { const ps = Array.from({ length: 3000 }, (_, i) => kiwiStandPose(i * 0.01)); return [ps.some(p => p.headRot < -8), ps.some(p => p.lean > 15 && p.headRot > 20)]; }, [true, true]],
-    ['しぐさの始まりの間隔は 4〜7 秒で、全部同じではない', () => { /* 0.01 秒刻みで「動いていない → 動いている」になった時刻を集め、隣どうしの差を見る */ const starts = []; let prev = false; for (let i = 0; i < 6000; i++) { const p = kiwiStandPose(i * 0.01); const moving = p.lean !== 0 || p.headRot !== 0; if (moving && !prev) starts.push(i * 0.01); prev = moving; } const gaps = starts.slice(1).map((s, i) => s - starts[i]); return [starts.length >= 6, gaps.every(g => g >= 4 - 0.01 && g <= 7 + 0.01), new Set(gaps.map(g => g.toFixed(1))).size > 1]; }, [true, true, true]],
+    ['立ち姿の t=0 は息の真ん中で動きの無い形（t=0 で書き出す例の画像・ファビコンが変わらない）', () => { const p = kiwiStandPose(0); return [p.bodyY, p.lean, p.headRot, r3(p.tail), r3(p.headY), r3(p.sx), r3(p.sy)]; }, [0, 0, 0, 0, 0, 1, 1]],
+    ['30 秒の間に首かしげ（くちばしが上: headRot < -8）・つつき（lean > 15 かつ headRot > 20）・その場で弾む（bodyY < -8）が全部出る', () => { const ps = Array.from({ length: 3000 }, (_, i) => kiwiStandPose(i * 0.01)); return [ps.some(p => p.headRot < -8), ps.some(p => p.lean > 15 && p.headRot > 20), ps.some(p => p.bodyY < -8)]; }, [true, true, true]],
+    ['しぐさの始まりの間隔は 4〜7 秒で、全部同じではない', () => { /* 0.01 秒刻みで「動いていない → 動いている」になった時刻を集め、隣どうしの差を見る */ const starts = []; let prev = false; for (let i = 0; i < 6000; i++) { const p = kiwiStandPose(i * 0.01); const moving = p.lean !== 0 || p.headRot !== 0 || p.bodyY !== 0; if (moving && !prev && (starts.length === 0 || i * 0.01 - starts[starts.length - 1] > 1)) starts.push(i * 0.01); /* 1 つのしぐさの中の切れ目（弾む 2 回の間など）は数えない */ prev = moving; } const gaps = starts.slice(1).map((s, i) => s - starts[i]); return [starts.length >= 6, gaps.every(g => g >= 4 - 0.01 && g <= 7 + 0.01), new Set(gaps.map(g => g.toFixed(1))).size > 1]; }, [true, true, true]],
     ['同じ時刻なら同じ立ち姿（決まった種から間隔を決める）', () => JSON.stringify(kiwiStandPose(17.3)) === JSON.stringify(kiwiStandPose(17.3)), true],
-    ['跳ねる: 0・0.5・1.0 秒は地面、0.25 秒は 30 以上高い', () => { const y = t => kiwiHopPose(t).bodyY; return [y(0), y(0.5), y(1), y(0.25) < -30, y(0.75) < -30]; }, [0, 0, 0, true, true]],
+    ['跳ねる: 0・0.5・1.0 秒は地面、0.25 秒は 45 以上・0.75 秒は 30 以上高い（1 回目が高い）', () => { const y = t => kiwiHopPose(t).bodyY; return [y(0), y(0.5), y(1), y(0.25) < -45, y(0.75) < -30, y(0.25) < y(0.75)]; }, [0, 0, 0, true, true, true]],
+    ['跳ねる: 跳ぶ前にしゃがんでつぶれ（0.04 秒）、着地でもつぶれる（0.45 秒）', () => [kiwiHopPose(0.04).sy < 0.9, kiwiHopPose(0.45).sy < 0.95, kiwiHopPose(0.04).bodyY], [true, true, 0]],
+    ['跳ねる: いちばん高い所でうれしそうに目を細める（閉じた目）', () => kiwiSvg({ pose: 'hop', t: 0.27 }).includes('<path d="M229'), true],
     ['跳ねる: 足も体と一緒に上がり、立ち姿の足より下に行かない', () => { const base = kiwiStandPose(0).feet; return Array.from({ length: 101 }, (_, i) => kiwiHopPose(i * 0.01)).every(p => p.feet.every((f, k) => f.y <= base[k].y + 0.0001)) && kiwiHopPose(0.25).feet[1].y < base[1].y - 20; }, true],
-    ['跳ね終わり（1 秒以後）は立ち姿と同じ', () => JSON.stringify(kiwiHopPose(1.2)) === JSON.stringify(kiwiStandPose(0.2)), true],
-    ['しょんぼり: 0 秒は立ち姿、0.4 秒以後はうつむき・尻尾が下がり・目が半分閉じたまま止まる', () => { const a = kiwiSadPose(0); const b = kiwiSadPose(0.4); const c = kiwiSadPose(9); return [a.headRot, b.headRot > 20, b.tail < -15, b.blink > 0.3 && b.blink < 0.85, JSON.stringify(b) === JSON.stringify(c)]; }, [0, true, true, true, true]],
+    ['跳ね終わり（1 秒以後）は立ち姿と同じ', () => kiwiSvg({ pose: 'hop', t: 1.2 }) === kiwiSvg({ t: 0.2 }), true],
+    ['しょんぼり: 0 秒は立ち姿、0.55 秒以後はうつむき・尻尾が下がり・目が半分閉じたまま（息だけ続く）', () => { const a = kiwiSadPose(0); const b = kiwiSadPose(0.55); const c = kiwiSadPose(9); return [a.headRot, b.headRot > 20, b.tail < -15, b.blink > 0.3 && b.blink < 0.85, [b.headRot, b.tail, b.blink, b.lean].join() === [c.headRot, c.tail, c.blink, c.lean].join(), b.sy < 1]; }, [0, true, true, true, true, true]],
+    ['しょんぼり: うつむきは少し行き過ぎてから戻る', () => [0.3, 0.35, 0.4, 0.45].some(t => kiwiSadPose(t).headRot > 25.5), true],
     ['4 つの pose の SVG に NaN が混ざらない', () => ['stand', 'run', 'hop', 'sad'].some(p => [0, 0.21, 0.5, 3.3, 12.7].some(t => kiwiSvg({ pose: p, t }).includes('NaN'))), false],
-    ['hop は跳ね終わると自分で立ち姿に戻る（transform が立ち姿と同じ）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); const stand = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(400); const mid = part('upper').getAttribute('transform'); step(1300); step(1400); const end = part('upper').getAttribute('transform'); k.destroy(); return [mid !== stand, end === stand]; }), [true, true]],
+    ['hop は跳ね終わると自分で立ち姿に戻る（transform が立ち姿と同じ）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); const stand = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(400); const mid = part('upper').getAttribute('transform'); step(1300); step(1400); const end = part('upper').getAttribute('transform'); const ref = document.createElement('div'); ref.innerHTML = kiwiSvg({ t: 0.3 }); k.destroy(); return [mid !== stand, end === ref.querySelector('[data-part="upper"]').getAttribute('transform')]; }), [true, true]],
     ['跳ねている途中に setPose(run) すると走り、後から立ち姿に戻されない', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(100); step(300); k.setPose('run'); step(400); step(2000); step(2100); const a = part('upper').getAttribute('transform'); step(2200); const b = part('upper').getAttribute('transform'); k.destroy(); return a !== b; }), true],
     ['跳ね終わって立った後に setPose(hop) をもう一度呼ぶと、また跳ねる', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(0); step(1500); k.setPose('hop'); step(1600); step(1800); const a = part('upper').getAttribute('transform'); k.destroy(); return a.includes('translate(0 -'); }), true],
     ['動きを減らす設定では hop・sad も立ち姿のまま', () => withFake({ reduced: true }, ({ el, step, part }) => { const k = mountKiwi(el); const a = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(350); const b = part('upper').getAttribute('transform'); k.setPose('sad'); step(900); const c = part('upper').getAttribute('transform'); k.destroy(); return [a === b, a === c]; }), [true, true]],

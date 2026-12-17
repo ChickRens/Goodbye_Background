@@ -2,10 +2,11 @@
 // 絵と計算は純粋関数（kiwiPose / kiwiSvg）。画面で動かす mountKiwi だけが DOM を触る。
 // 色は tokens.css に入れない（ダークモードでも同じ色）。影だけは地の色に合わせて ground で切り替える。
 
-// 走りの値（オーナーが走り方ラボで決めたもの）
+// 走りの値。もとはオーナーが走り方ラボで決めたもの（cycle 0.42・bounce 7・squash 1・lean 11・rock 1・headBob 4・tailWag 7）。
+// 2026-12-17 のオーナーの「少しチープ」で、つぶれ・弾み・尾の振りを大きくし、少し速くした
 export const KIWI_RUN = Object.freeze({
-  cycle: 0.42, bounce: 7, squash: 1, lean: 11, rock: 1, headBob: 4, headLag: 25, tailWag: 7,
-  stride: 54, lift: 24, toe: 16, dust: true, shadowOn: true, blink: true,
+  cycle: 0.36, bounce: 11, squash: 9, lean: 14, rock: 3, headBob: 6, headLag: 25, tailWag: 16,
+  stride: 60, lift: 28, toe: 22, dust: true, shadowOn: true, blink: true,
 });
 
 // その場で描くときの表示範囲（立ち姿・走りとも同じ。足元の影と土ぼこりまで入る）
@@ -35,7 +36,7 @@ function blinkAt(t, run) {
   return s < BLINK_LEN ? Math.sin((s / BLINK_LEN) * Math.PI) : 0;
 }
 
-// 時刻 t 秒 → 各部品の位置。式は走り方ラボと同じ（オーナーはこの式で動きを決めたので変えない）
+// 時刻 t 秒 → 各部品の位置。式は走り方ラボと同じ（値は KIWI_RUN で調整する）
 export function kiwiPose(t, run = KIWI_RUN) {
   const u = (t / run.cycle) * 2 * Math.PI; // 奥の足の位相。手前の足は +π
   const up = Math.sin(u) ** 2; // 0 = 着地、1 = いちばん高い
@@ -71,8 +72,10 @@ export const KIWI_HOP_SECONDS = 1.0;
 // 立ってから最初のしぐさまでの秒数（これより前は動きの無い立ち姿）
 export const KIWI_IDLE_FIRST = 4;
 
-const HOP_HEIGHT = 40;
-const SAD_SECONDS = 0.4; // しょんぼりに移る長さ。その後は止まる
+const HOP_HEIGHTS = [52, 34]; // 1 回目・2 回目の高さ（2 回目は低くして弾みが収まって見えるようにする）
+const SAD_SECONDS = 0.55; // しょんぼりに移る長さ。その後は形を変えない（呼吸だけ続ける）
+const BREATH_PERIOD = 2.4; // 立ち姿の呼吸の周期
+const BOB_SECONDS = 0.7; // 立ち姿のしぐさ「その場で小さく 2 回弾む」
 const TILT_SECONDS = 0.9; // 首かしげ
 const PECK_SECONDS = 0.6; // つつき（2 回）
 
@@ -90,10 +93,25 @@ function restPose(t) {
   };
 }
 
+// 呼吸: 体がわずかに大きくなって縮み、頭と尻尾が少し遅れてついてくる。t=0 は呼吸の真ん中（restPose と同じ形）なので、
+// t=0 で書き出す例の画像・ファビコンは変わらない
+function breathe(P, t) {
+  const b = Math.sin((2 * Math.PI * t) / BREATH_PERIOD);
+  P.sy *= 1 + 0.022 * b;
+  P.sx *= 1 - 0.01 * b;
+  const lagIn = Math.min(1, t / 0.6); // 頭と尻尾の遅れは t=0 で 0 から始める（t=0 の形を変えない）
+  P.headY += -1.6 * lagIn * Math.sin((2 * Math.PI * t) / BREATH_PERIOD - 0.5);
+  P.tail += 3 * lagIn * Math.sin((2 * Math.PI * t) / BREATH_PERIOD - 1);
+  return P;
+}
+
+// 0〜1 の進み → 少し行き過ぎてから戻る（back ease-out）
+const easeOutBack = (x) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+
 // 立ち姿: KIWI_IDLE_FIRST 秒までは動かない。以後 4〜7 秒おきに首かしげかつつきをする。
 // しぐさの始まり s_0 = 4、s_{k+1} = s_k + 4 + 3 × hash01(k)。種類は hash01(k + 100) < 0.5 なら首かしげ
 export function kiwiStandPose(t) {
-  const P = restPose(t);
+  const P = breathe(restPose(t), t);
   if (t < KIWI_IDLE_FIRST) return P;
   let s = KIWI_IDLE_FIRST;
   let k = 0;
@@ -103,13 +121,28 @@ export function kiwiStandPose(t) {
     s = next;
     k++;
   }
-  const tilt = hash01(k + 100) < 0.5;
-  const dur = tilt ? TILT_SECONDS : PECK_SECONDS;
+  const kind = hash01(k + 100);
+  const tilt = kind < 0.4;
+  const bob = kind >= 0.75;
+  const dur = tilt ? TILT_SECONDS : bob ? BOB_SECONDS : PECK_SECONDS;
   const p = (t - s) / dur;
   if (p >= 1) return P;
-  if (tilt) {
-    // くちばしを上へ向けてなめらかに行って戻る（headRot が負 = 上）
-    P.headRot = -14 * Math.sin(Math.PI * p) + 0;
+  if (bob) {
+    // その場で小さく 2 回弾む（つぶれてから伸びて跳ぶ。尻尾が遅れて振れる）
+    const q = (p * 2) % 1;
+    const h = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 0.2) / 0.8))));
+    const crouch = q < 0.2 ? Math.sin((Math.PI * q) / 0.2) : 0;
+    P.bodyY = -12 * h + 0;
+    P.sy *= 1 - 0.09 * crouch + 0.05 * h;
+    P.sx *= 1 + 0.07 * crouch - 0.03 * h;
+    P.tail += 14 * Math.sin(2 * Math.PI * q - 1);
+    P.headY += 3 * h;
+    P.feet = STAND_FEET.map((ft) => ({ x: ft.x, y: ft.y + P.bodyY, rot: 0 }));
+    P.up = h;
+  } else if (tilt) {
+    // くちばしを上へ向けて、少し行き過ぎてから戻る（headRot が負 = 上）
+    P.headRot = -16 * Math.sin(Math.PI * p) * (1 + 0.25 * Math.sin(3 * Math.PI * p)) + 0;
+    P.lean = -3 * Math.sin(Math.PI * p) + 0;
   } else {
     // 2 回つつく。2 回の間も戻りきらない（w が 0 にならない）ようにして、1 つのしぐさを 1 つと数えられるようにする
     const w = (0.65 - 0.35 * Math.cos(4 * Math.PI * p)) * Math.sqrt(Math.sin(Math.PI * p));
@@ -119,31 +152,60 @@ export function kiwiStandPose(t) {
   return P;
 }
 
-// 喜びジャンプ: 0.5 秒ごとに 1 回跳ぶ × 2 回。足も体と一緒に上がる。KIWI_HOP_SECONDS 以後は立ち姿
+// 喜びジャンプ: 0.5 秒ごとに 1 回 × 2 回（1 回目が高く、2 回目は低い）。1 回の中は
+//   ため（0〜0.1: 低くなってつぶれ、尻尾が下がる）→ 跳ぶ（伸びて、上りは体が後ろへ反り、下りは前のめり。
+//   足は体に引き寄せ、尻尾は跳ね上がり、頭は遅れてついてくる。いちばん高い所でうれしそうに目を細める）→
+//   着地（つぶれてから少し行き過ぎて戻る）。KIWI_HOP_SECONDS 以後は立ち姿
 export function kiwiHopPose(t) {
   if (t >= KIWI_HOP_SECONDS) return kiwiStandPose(t - KIWI_HOP_SECONDS);
-  const phase = (t / (KIWI_HOP_SECONDS / 2)) % 1;
-  const h = Math.max(0, Math.sin(Math.PI * phase)); // 0 = 地面、1 = いちばん高い
-  const bodyY = Math.round(-HOP_HEIGHT * h * 1e6) / 1e6 + 0;
-  const sq = 0.1 * Math.exp(-(((t - KIWI_HOP_SECONDS / 2) / 0.06) ** 2)); // 1 回目の着地でつぶれる
-  const st = 0.06 * h; // 空中で少し伸びる
+  const half = KIWI_HOP_SECONDS / 2;
+  const n = Math.min(1, Math.floor(t / half));
+  const q = (t - n * half) / half; // 1 回の中の進み 0〜1
+  const HOLD = 0.1; // ため（地面にいる）の割合
+  const LAND = 0.84; // ここで着地し、残りはつぶれて戻る
+  const air = Math.min(1, Math.max(0, (q - HOLD) / (LAND - HOLD))); // 空中の進み 0〜1
+  const inAir = q > HOLD && q < LAND;
+  const h = inAir ? Math.sin(Math.PI * air) : 0; // 0 = 地面、1 = いちばん高い
+  const bodyY = Math.round(-HOP_HEIGHTS[n] * h * 1e6) / 1e6 + 0;
+  const crouch = q <= HOLD ? Math.sin((Math.PI / 2) * (q / HOLD)) : inAir ? Math.max(0, 1 - air / 0.12) : 0; // ため → 跳んですぐ戻る
+  // 着地: つぶれてから少し伸びすぎて戻る
+  const lq = q >= LAND ? (q - LAND) / (1 - LAND) : 0;
+  const land = q >= LAND ? Math.sin(1.5 * Math.PI * lq) * (1 - lq) : 0; // 後半は少し負（伸びすぎ）
+  const env = inAir ? Math.min(1, air / 0.15, (1 - air) / 0.15) : 0; // 跳び立ちと着地で反り・頭の遅れをなめらかにつなぐ
+  const stretch = inAir ? Math.sin(Math.PI * Math.min(1, air * 2)) * (1 - air) : 0; // 跳び立ちで伸びる
+  const sq = 0.16 * crouch + 0.13 * land;
+  const st = 0.14 * stretch;
+  const tuck = 14 * h; // 足を体に引き寄せる
+  const happy = h > 0.8 ? 1 : 0; // いちばん高い所で目を細める
   return {
-    bodyY, sx: 1 + sq * 0.9 - st * 0.5, sy: 1 - sq + st, lean: 0, headY: 0, headRot: 0, tail: 0,
-    feet: STAND_FEET.map((ft) => ({ x: ft.x, y: ft.y + bodyY, rot: 0 })),
-    up: h, blink: blinkAt(t, KIWI_RUN),
+    bodyY, sx: 1 + sq * 0.9 - st * 0.5, sy: 1 - sq + st,
+    lean: (inAir ? -10 * Math.cos(Math.PI * air) * env + 4 * crouch : 4 * crouch + 6 * land) + 0,
+    headY: (inAir ? 6 * Math.sin(Math.PI * air - 0.6) * env + 3 * crouch : 3 * crouch + 5 * land) + 0,
+    headRot: (inAir ? -8 * h + 6 * crouch : 8 * land + 6 * crouch) + 0,
+    tail: (inAir ? 26 * Math.sin(Math.PI * air) - 12 * crouch : -12 * crouch - 10 * land) + 0,
+    feet: STAND_FEET.map((ft) => ({ x: ft.x + 4 * h, y: ft.y + bodyY - tuck, rot: -18 * h + 0 })),
+    up: h, blink: happy || blinkAt(t, KIWI_RUN),
   };
 }
 
-// しょんぼり: 0.4 秒で立ち姿からうつむき・尻尾が下がり・目が半分閉じ、その後は止まる
+// しょんぼり: 0.55 秒で立ち姿から体がしぼみ、うつむき（少し行き過ぎて戻る）、尻尾が下がり、目が半分閉じる。
+// その後は形はそのままで、遅い呼吸だけする（目は時刻でまばたきしない）
 export function kiwiSadPose(t) {
   const x = Math.min(1, Math.max(0, t / SAD_SECONDS));
-  const e = x * x * (3 - 2 * x);
+  const e = easeOutBack(x);
   const P = restPose(0);
   P.headRot = 25 * e;
-  P.headY = 6 * e;
-  P.tail = -20 * e;
-  P.lean = 4 * e;
-  P.blink = 0.6 * e; // 止まった後は時刻でまばたきしない
+  P.headY = 7 * e;
+  P.tail = -22 * e;
+  P.lean = 5 * e;
+  P.sy = 1 - 0.06 * e;
+  P.sx = 1 + 0.03 * e;
+  P.blink = 0.6 * Math.min(1, x * 1.4);
+  if (t > SAD_SECONDS) {
+    const b = Math.sin((2 * Math.PI * (t - SAD_SECONDS)) / 3.2);
+    P.sy *= 1 + 0.012 * b;
+    P.headY += 1.2 * b;
+  }
   return P;
 }
 
