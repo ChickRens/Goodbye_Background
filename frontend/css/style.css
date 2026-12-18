@@ -252,7 +252,7 @@ button {
     border-color: var(--primary);
 }
 
-.dropzone p { margin: 0; font-size: 0.9rem; }
+.dropzone p { margin: 0; font-size: 1rem; }
 
 /* 写真が無い間に立って待つキーウィ（js/app.js が mountKiwi する。飾り） */
 .dropzone-kiwi { width: 112px; }
@@ -261,13 +261,17 @@ button {
 .dropzone-cta {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    /* ホーム画面のボタンと同じ幅（Duolingo のボタンのように横長でそろえる） */
+    width: min(100%, 330px);
     min-height: 52px;
-    padding: 0 32px;
+    padding: 0 24px;
     border-radius: var(--radius-button);
     background: var(--primary);
     color: var(--on-blue);
-    font-size: 1.05rem;
+    font-size: 1.1rem;
     font-weight: 800;
+    letter-spacing: 0.04em;
     box-shadow: 0 4px 0 var(--blue-edge);
 }
 
@@ -529,8 +533,10 @@ button {
 
 .empty-hint {
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 1rem;
     text-align: center;
+    word-break: auto-phrase; /* 「ます。」だけが次の行に残らないように文節で折り返す */
+    text-wrap: balance;
     padding: var(--space-5) var(--space-4);
 }
 

@@ -6,14 +6,14 @@
  * 起動時に、リロード前の写真をブラウザ内の保存(js/persist.js)から復元し、
  * ホーム画面で選ばれた写真があれば strip に流し込む。各モジュールの詳細は frontend/README.md を参照。
  */
-import { createStore } from './store.js?v=1.9.1';
-import { initStrip } from './strip.js?v=1.9.1';
-import { initEditor } from './editor.js?v=1.9.1';
-import { takeFiles } from './handoff.js?v=1.9.1';
-import { showToast } from './toast.js?v=1.9.1';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.9.1';
-import { trackVisit } from './visit.js?v=1.9.1';
-import { mountKiwi } from './kiwi.js?v=1.9.1';
+import { createStore } from './store.js?v=1.9.2';
+import { initStrip } from './strip.js?v=1.9.2';
+import { initEditor } from './editor.js?v=1.9.2';
+import { takeFiles } from './handoff.js?v=1.9.2';
+import { showToast } from './toast.js?v=1.9.2';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.9.2';
+import { trackVisit } from './visit.js?v=1.9.2';
+import { mountKiwi } from './kiwi.js?v=1.9.2';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();

@@ -46,6 +46,18 @@
     }
 }
 
+/* 幅 360px 未満では、お問い合わせのアイコンが画面の右からはみ出していた（横スクロールが出る）ので、さらに詰める */
+@media (max-width: 359.98px) {
+    .kind-switch a {
+        padding: 0 8px;
+    }
+    /* 下の「幅 400px 以下」の min-width: 32px より後から効くように、親を付けて強くしている */
+    .header-nav .contact-link,
+    .app-header-nav .contact-link {
+        min-width: 28px;
+    }
+}
+
 /* お問い合わせのリンク（ヘッダーの右端）。普段は文字、狭い画面では封筒のアイコンだけにして、
    ロゴ・写真｜動画の切り替えと1行に収める（読み上げは aria-label の「お問い合わせ」） */
 .contact-link {

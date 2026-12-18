@@ -10,6 +10,22 @@
     --max: 1080px;
     --gutter: 16px;
     --touch: 48px;
+    /* 文字の大きさ（Duolingo のサイトを測った値に合わせる: 2026-12-18）。
+       Duolingo は本文 17px（スマホ）・19px（PC）、見出し 32〜48px、ボタン幅 330px。
+       日本語は同じ px でも字面が大きいので、PC の本文と見出しは 1 段小さくしている */
+    --fs-body: 17px;
+    --fs-lead: 17px;
+    --fs-h1: clamp(1.5rem, 7.5vw, 2rem); /* 幅 320px でも「難しい操作は必要なし！」が 1 行に収まる大きさ */
+    --fs-h2: 1.75rem;
+    --btn-width: 330px;
+}
+
+@media (min-width: 860px) {
+    :root {
+        --fs-body: 18px;
+        --fs-lead: 19px;
+        --fs-h2: 2.5rem;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -20,8 +36,8 @@ body {
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-body);
-    font-size: 16px;
-    line-height: 1.8;
+    font-size: var(--fs-body);
+    line-height: 1.75;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -91,9 +107,18 @@ a:hover { color: var(--accent-text-hover); }
 /* 狭い画面では、ロゴ・写真｜動画・お問い合わせを 1 行に収めるため少し小さくする（ロゴは折り返さない） */
 .wordmark { white-space: nowrap; }
 
+/* PC では Duolingo のロゴのように大きめに（絵 36px・文字 22px） */
+@media (min-width: 720px) {
+    .wordmark { gap: 10px; font-size: 1.35rem; }
+    .wordmark::before { width: 36px; height: 36px; }
+}
+
 @media (max-width: 420px) {
     .wordmark { gap: 6px; font-size: 0.95rem; }
     .wordmark::before { width: 24px; height: 24px; }
+    /* ロゴ・切り替え・お問い合わせの間を詰めて、幅 320〜360px でも右端がはみ出さないようにする */
+    .site-header .wrap { gap: 8px; }
+    .site-header .header-nav { gap: 4px; }
 }
 
 @media (max-width: 359.98px) {
@@ -204,7 +229,7 @@ a:hover { color: var(--accent-text-hover); }
 
 /* ---------- 見出し・本文 ---------- */
 h1, h2, h3 {
-    line-height: 1.4;
+    line-height: 1.35;
     margin: 0;
     /* 文節の途中で折り返さず、行の長さも揃える（「す。」だけが次の行に残るのを防ぐ） */
     word-break: auto-phrase;
@@ -224,7 +249,7 @@ h1, h2, h3 {
 }
 
 .section-title {
-    font-size: 1.35rem;
+    font-size: var(--fs-h2);
     margin-bottom: 24px;
 }
 
@@ -291,8 +316,8 @@ h1, h2, h3 {
         "error";
 }
 
-.start h1 { grid-area: title; font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { grid-area: lead; margin: 12px 0 20px; word-break: auto-phrase; text-wrap: balance; }
+.start h1 { grid-area: title; font-size: var(--fs-h1); }
+.start h1 + p { grid-area: lead; margin: 16px 0 24px; font-size: var(--fs-lead); word-break: auto-phrase; text-wrap: balance; }
 .start-stage { grid-area: stage; }
 .start-zone { grid-area: zone; }
 .start-details { grid-area: details; }
@@ -348,13 +373,17 @@ h1, h2, h3 {
 .start-zone-title {
     display: inline-flex;
     align-items: center;
-    min-height: 56px;
-    padding: 0 32px;
+    justify-content: center;
+    /* Duolingo の「はじめる」ボタンと同じく、幅をそろえた横長のボタン（狭い画面では枠いっぱい） */
+    width: min(100%, var(--btn-width));
+    min-height: 52px;
+    padding: 0 24px;
     border-radius: var(--radius-button);
     background: var(--blue);
     color: var(--on-blue);
     font-size: 1.1rem;
     font-weight: 800;
+    letter-spacing: 0.04em;
     box-shadow: 0 4px 0 var(--blue-edge);
 }
 
@@ -369,8 +398,8 @@ h1, h2, h3 {
 
 .start-zone-drop {
     color: var(--ink-muted);
-    font-size: 0.875rem;
-    margin-top: 6px;
+    font-size: 0.95rem;
+    margin-top: 12px;
 }
 
 /* PC ではドラッグ＆ドロップもできることを書く。タッチ端末では出さない */
@@ -386,7 +415,7 @@ h1, h2, h3 {
     gap: 2px;
     margin-top: 8px;
     color: var(--ink-muted);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     line-height: 1.6;
 }
 
@@ -406,7 +435,7 @@ h1, h2, h3 {
 .start-details {
     margin-top: 24px;
     color: var(--ink-muted);
-    font-size: 0.875rem;
+    font-size: 0.95rem;
 }
 
 /* 押す高さは 44px 以上（文字は小さいまま、上下の余白で確保） */
@@ -487,8 +516,22 @@ h1, h2, h3 {
 
 .showcase + .showcase { margin-top: 88px; }
 
-.showcase-text h2 { font-size: 1.35rem; margin-bottom: 16px; }
-.showcase-text p { margin: 0; color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
+/* 見出しは Duolingo の「free. fun. effective.」と同じく、大きく太く主役の色で。本文はグレーで 1 行を短く */
+.showcase-text h2 {
+    font-size: var(--fs-h2);
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--accent-text);
+    margin-bottom: 20px;
+}
+.showcase-text p { margin: 0; max-width: 26em; font-size: var(--fs-lead); color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
+
+/* スマホでは Duolingo と同じく、見出しと説明を真ん中にそろえる */
+@media (max-width: 859.98px) {
+    .showcase-text,
+    .showcase + p { text-align: center; }
+    .showcase-text p { margin-inline: auto; }
+}
 
 .showcase + p { margin-top: 88px; }
 
@@ -497,6 +540,7 @@ h1, h2, h3 {
 
 @media (min-width: 860px) {
     .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 96px; }
+    .showcase-text h2 { margin-bottom: 24px; }
     .showcase + .showcase { margin-top: 144px; }
     .showcase + p { margin-top: 144px; }
     .showcase-reverse .showcase-text { order: 2; }
