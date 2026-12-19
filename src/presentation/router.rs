@@ -19,6 +19,10 @@ use crate::{
         experiment_tracking::experiment_recorder::ExperimentRecorder,
         visit_tracking::visit_recorder::VisitRecorder,
     },
+    api::handler::admin::{
+        page::handler::admin_page,
+        session::handler::{end_admin_session, get_admin_session, start_admin_session},
+    },
     api::handler::analytics::{
         track_experiment::handler::track_experiment, track_visit::handler::track_visit,
     },
@@ -28,7 +32,10 @@ use crate::{
         set_preview_frame::handler::set_preview_frame, start_job::handler::start_video_job,
     },
     composition::{video_wiring::VideoCutoutApp, wiring::App},
-    presentation::middleware::usage_tracking::track_usage,
+    presentation::{
+        admin::AdminGate,
+        middleware::{admin_access::mark_admin, usage_tracking::track_usage},
+    },
     video_cutout::set_preview_frame::usecase::MAX_PREVIEW_IMAGE_BYTES,
 };
 
@@ -55,12 +62,16 @@ use crate::{
 /// - 動画の取得（ポーリング）・プレビュー・通知は `track_usage` の後に merge するので記録しない
 /// - `/track-visit`（流入元の記録。`visit_routes`）と `/track-experiment`（A/B テストの記録。`experiment_routes`）も
 ///   `track_usage` の後に merge する（`visit_records`・`experiment_events` に別に記録する）
+/// - `/admin`・`/admin/session`（管理者。`admin_routes`）も `track_usage` の後に merge する（記録しない）
 /// - `fallback_service`: それ以外のパスは `frontend/` ディレクトリを静的配信（相対パス。cwd 依存）
+/// - `mark_admin`: **一番外側**。管理者のクッキーがあればリクエストに印を付け、`track_usage`・`/track-visit`・
+///   `/track-experiment` はその分を記録しない（`presentation::admin`）
 pub fn route(
     app: Arc<App>,
     video: Arc<VideoCutoutApp>,
     visits: Arc<dyn VisitRecorder>,
     experiments: Arc<dyn ExperimentRecorder>,
+    admin: Arc<AdminGate>,
 ) -> Router {
     let (video_tracked, video_untracked) = video_routes(video);
     Router::new()
@@ -79,7 +90,20 @@ pub fn route(
         .merge(video_untracked)
         .merge(visit_routes(visits))
         .merge(experiment_routes(experiments))
+        .merge(admin_routes(admin.clone()))
         .fallback_service(static_files("frontend"))
+        .layer(from_fn_with_state(admin, mark_admin))
+}
+
+/// 管理者のルート（`api::handler::admin` の表を参照）。`track_usage` の外に merge するので利用ログには入らない。
+pub fn admin_routes(admin: Arc<AdminGate>) -> Router {
+    Router::new()
+        .route("/admin", get(admin_page))
+        .route(
+            "/admin/session",
+            get(get_admin_session).post(start_admin_session).delete(end_admin_session),
+        )
+        .with_state(admin)
 }
 
 /// フロントエンドの静的ファイル。`Cache-Control: no-cache` を付ける（2026-11-12）。
@@ -751,5 +775,238 @@ mod router_test {
         drop(held);
         let (status, _) = send(&router, preview_frame(&id, &png_bytes(8, 8))).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+}
+
+#[cfg(test)]
+mod admin_routes_test {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{
+        Router,
+        body::Body,
+        http::{Request, StatusCode, header::{COOKIE, SET_COOKIE}},
+        middleware::from_fn_with_state,
+    };
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+
+    use super::{admin_routes, experiment_routes, visit_routes};
+    use crate::{
+        analytics::{
+            experiment_tracking::{event::ExperimentEvent, experiment_recorder::ExperimentRecorder},
+            visit_tracking::{event::VisitEvent, visit_recorder::VisitRecorder},
+        },
+        presentation::{admin::AdminGate, middleware::admin_access::mark_admin},
+    };
+
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+    const ID: &str = "11111111-2222-4333-8444-555555555555";
+
+    #[derive(Default)]
+    struct Recorded {
+        visits: Mutex<Vec<VisitEvent>>,
+        experiments: Mutex<Vec<ExperimentEvent>>,
+    }
+
+    impl VisitRecorder for Recorded {
+        fn record(&self, event: VisitEvent) {
+            self.visits.lock().unwrap().push(event);
+        }
+    }
+
+    impl ExperimentRecorder for Recorded {
+        fn record(&self, event: ExperimentEvent) {
+            self.experiments.lock().unwrap().push(event);
+        }
+    }
+
+    /// `route` と同じ組み方（計測と管理者のルートを merge し、一番外側に `mark_admin`）。
+    /// `route` そのものは SAM2 のモデルが要るので、モデルの要らない部分だけで組む。
+    fn router(token: Option<&str>) -> (Router, Arc<Recorded>) {
+        let recorded = Arc::new(Recorded::default());
+        let gate = Arc::new(AdminGate::from_token(token).0);
+        let router = visit_routes(recorded.clone())
+            .merge(experiment_routes(recorded.clone()))
+            .merge(admin_routes(gate.clone()))
+            .layer(from_fn_with_state(gate, mark_admin));
+        (router, recorded)
+    }
+
+    async fn send(router: &Router, request: Request<Body>) -> (StatusCode, Option<String>, Value) {
+        let response = router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let cookie = response
+            .headers()
+            .get(SET_COOKIE)
+            .map(|value| value.to_str().unwrap().to_string());
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, cookie, body)
+    }
+
+    fn login(token: &str) -> Request<Body> {
+        Request::post("/admin/session")
+            .header("content-type", "application/json")
+            .body(Body::from(json!({"token": token}).to_string()))
+            .unwrap()
+    }
+
+    fn track(path: &str, body: Value, cookie: Option<&str>) -> Request<Body> {
+        let mut request = Request::post(path)
+            .header("content-type", "application/json")
+            .header("client-id", ID);
+        if let Some(cookie) = cookie {
+            request = request.header(COOKIE, cookie);
+        }
+        request.body(Body::from(body.to_string())).unwrap()
+    }
+
+    fn visit(cookie: Option<&str>) -> Request<Body> {
+        track("/track-visit", json!({"utm_source": "youtube", "landing_path": "/"}), cookie)
+    }
+
+    fn experiment(cookie: Option<&str>) -> Request<Body> {
+        track(
+            "/track-experiment",
+            json!({"experiment": "try-button", "variant": "b", "event": "exposure"}),
+            cookie,
+        )
+    }
+
+    /// `Set-Cookie` から `名前=値` の部分だけを取り出す（ブラウザが次から送る形）。
+    fn cookie_pair(set_cookie: &str) -> String {
+        set_cookie.split(';').next().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn admin_browser_is_not_recorded_and_others_are() {
+        let (router, recorded) = router(Some(TOKEN));
+        let (status, set_cookie, _) = send(&router, login(TOKEN)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let cookie = cookie_pair(&set_cookie.unwrap());
+
+        // 管理者: 204 は返すが記録しない
+        let (status, _, _) = send(&router, visit(Some(&cookie))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _, _) = send(&router, experiment(Some(&cookie))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(recorded.visits.lock().unwrap().is_empty());
+        assert!(recorded.experiments.lock().unwrap().is_empty());
+
+        // ふつうの人（クッキー無し・偽のクッキー）は記録する
+        send(&router, visit(None)).await;
+        send(&router, experiment(Some("gb_admin=deadbeef"))).await;
+        assert_eq!(recorded.visits.lock().unwrap().len(), 1);
+        assert_eq!(recorded.experiments.lock().unwrap().len(), 1);
+    }
+
+    /// `route` では `track_usage` が内側、`mark_admin` が外側。内側のミドルウェアにも印が届くことを確かめる
+    /// （`track_usage` そのものは `App` = SAM2 のモデルが要るので、同じ判定 `should_record` を使う代わりのもので試す）。
+    #[tokio::test]
+    async fn inner_middleware_like_track_usage_sees_the_admin_mark() {
+        use axum::{extract::Request as AxumRequest, middleware::{Next, from_fn}, routing::post};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use crate::presentation::middleware::admin_access::should_record;
+
+        static RECORDED: AtomicUsize = AtomicUsize::new(0);
+        async fn count_like_track_usage(request: AxumRequest, next: Next) -> axum::response::Response {
+            if should_record(request.extensions()) {
+                RECORDED.fetch_add(1, Ordering::SeqCst);
+            }
+            next.run(request).await
+        }
+
+        let gate = Arc::new(AdminGate::from_token(Some(TOKEN)).0);
+        let router = Router::new()
+            .route("/segment", post(|| async { StatusCode::OK }))
+            .layer(from_fn(count_like_track_usage))
+            .merge(admin_routes(gate.clone()))
+            .layer(from_fn_with_state(gate, mark_admin));
+
+        let (_, set_cookie, _) = send(&router, login(TOKEN)).await;
+        let cookie = cookie_pair(&set_cookie.unwrap());
+        let segment = |cookie: Option<&str>| {
+            let mut request = Request::post("/segment");
+            if let Some(cookie) = cookie {
+                request = request.header(COOKIE, cookie);
+            }
+            request.body(Body::empty()).unwrap()
+        };
+        send(&router, segment(Some(&cookie))).await;
+        assert_eq!(RECORDED.load(Ordering::SeqCst), 0);
+        send(&router, segment(None)).await;
+        assert_eq!(RECORDED.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn session_reports_state() {
+        let (router, _) = router(Some(TOKEN));
+        let (_, set_cookie, _) = send(&router, login(TOKEN)).await;
+        let cookie = cookie_pair(&set_cookie.unwrap());
+
+        let get = |cookie: Option<&str>| {
+            let mut request = Request::get("/admin/session");
+            if let Some(cookie) = cookie {
+                request = request.header(COOKIE, cookie);
+            }
+            request.body(Body::empty()).unwrap()
+        };
+        let (_, _, body) = send(&router, get(None)).await;
+        assert_eq!(body, json!({"enabled": true, "admin": false}));
+        let (_, _, body) = send(&router, get(Some(&cookie))).await;
+        assert_eq!(body, json!({"enabled": true, "admin": true}));
+    }
+
+    #[tokio::test]
+    async fn wrong_token_is_401_without_cookie() {
+        let (router, _) = router(Some(TOKEN));
+        for token in ["wrong", "", "0123456789abcdef0123456789abcdeX"] {
+            let (status, set_cookie, body) = send(&router, login(token)).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{token}");
+            assert_eq!(set_cookie, None);
+            assert_eq!(body, json!({"code": "INVALID_ADMIN_TOKEN"}));
+        }
+        let broken = Request::post("/admin/session").body(Body::from("not json")).unwrap();
+        let (status, set_cookie, _) = send(&router, broken).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(set_cookie, None);
+    }
+
+    #[tokio::test]
+    async fn without_admin_token_everyone_is_recorded() {
+        let (router, recorded) = router(None);
+        let (status, _, body) = send(&router, login(TOKEN)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body, json!({"code": "ADMIN_DISABLED"}));
+
+        // 有効なときに作ったクッキーを持っていても、無効なら記録する
+        let (enabled, _) = AdminGate::from_token(Some(TOKEN));
+        let cookie = format!("gb_admin={}", enabled.cookie_value_for(TOKEN).unwrap());
+        send(&router, visit(Some(&cookie))).await;
+        assert_eq!(recorded.visits.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn logout_clears_cookie() {
+        let (router, _) = router(Some(TOKEN));
+        let request = Request::delete("/admin/session").body(Body::empty()).unwrap();
+        let (status, set_cookie, _) = send(&router, request).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(set_cookie.unwrap().contains("Max-Age=0"));
+    }
+
+    #[tokio::test]
+    async fn admin_page_is_html_and_not_indexed_or_cached() {
+        let (router, _) = router(Some(TOKEN));
+        let response = router
+            .oneshot(Request::get("/admin").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers()["content-type"].to_str().unwrap().starts_with("text/html"));
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        assert_eq!(response.headers()["x-robots-tag"], "noindex, nofollow");
     }
 }

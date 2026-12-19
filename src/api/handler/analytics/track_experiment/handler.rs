@@ -8,20 +8,26 @@ use std::sync::Arc;
 use axum::{
     body::Bytes,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{Extensions, HeaderMap, StatusCode},
 };
 use uuid::Uuid;
 
 use crate::{
+    presentation::middleware::admin_access::should_record,
     analytics::experiment_tracking::{event::ExperimentEvent, experiment_recorder::ExperimentRecorder},
     api::handler::analytics::track_experiment::request::TrackExperimentRequest,
 };
 
 pub async fn track_experiment(
     State(experiments): State<Arc<dyn ExperimentRecorder>>,
+    extensions: Extensions,
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
+    // 管理者（`presentation::admin`）の分は記録しない
+    if !should_record(&extensions) {
+        return StatusCode::NO_CONTENT;
+    }
     let request: TrackExperimentRequest = serde_json::from_slice(&body).unwrap_or_default();
     let client_id = headers
         .get("client-id")
