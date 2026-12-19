@@ -433,6 +433,7 @@ h1, h2, h3 {
 
 /* 「くわしく」。閉じた状態で始め、開くと制限の 2 行が出る（▸ は summary の既定の印） */
 .start-details {
+    position: relative; /* 開いたときのカード（下の .start-zone-limits）の基準 */
     margin-top: 24px;
     color: var(--ink-muted);
     font-size: 0.95rem;
@@ -441,7 +442,23 @@ h1, h2, h3 {
 /* 押す高さは 44px 以上（文字は小さいまま、上下の余白で確保） */
 .start-details summary { cursor: pointer; padding: 12px 0; }
 
-.start-details .start-zone-limits { max-width: 28rem; margin-left: auto; margin-right: auto; }
+/* 開いた中身は summary の真下に重ねるカードにして、レイアウトの高さに数えない。
+   流れの中に置くと、開いた分だけ grid の高さが変わり、パソコンでは上下中央にそろえた舞台（スマホとキーウィ）が
+   下へずれ、.start の上下中央寄せで見出しも上へずれ、下の節も押し下げられる。重ねれば開閉でどこも動かない */
+.start-details .start-zone-limits {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 2; /* キーウィ（z-index: 1）や下の節より手前 */
+    max-width: 28rem;
+    margin: 0 auto;
+    padding: 12px 16px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 4px 0 var(--surface-edge);
+}
 
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
 
