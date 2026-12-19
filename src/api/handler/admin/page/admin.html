@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>管理者 | Goodbye Background</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1f2933; --muted: #52606d; --bg: #ffffff; --line: #cbd2d9; --accent: #1565c0; --ok: #1b7f3b; --ng: #b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e4e7eb; --muted: #9aa5b1; --bg: #111418; --line: #3e4c59; --accent: #64b5f6; --ok: #6fcf97; --ng: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 440px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  #state { font-weight: 700; color: var(--fg); }
+  #state.on { color: var(--ok); }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); }
+  button { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; margin-top: 12px; width: 100%; }
+  button.secondary { background: transparent; color: var(--accent); }
+  #message { min-height: 1.6em; margin-top: 12px; }
+  #message.ng { color: var(--ng); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>管理者</h1>
+  <p>このブラウザを管理者にすると、ここで使った分は利用ログ・流入元・A/B テストのどれにも記録されません。</p>
+  <p id="state">確認中…</p>
+
+  <form id="login" hidden>
+    <label for="token">合言葉</label>
+    <input id="token" name="token" type="password" autocomplete="current-password" required>
+    <button type="submit">このブラウザを管理者にする</button>
+  </form>
+
+  <div id="logout" hidden>
+    <button type="button" class="secondary" id="logout-button">管理者をやめる（記録されるように戻す）</button>
+  </div>
+
+  <p id="message" role="status"></p>
+  <p><a href="/">トップへ戻る</a></p>
+</main>
+<script>
+  const state = document.getElementById('state');
+  const login = document.getElementById('login');
+  const logout = document.getElementById('logout');
+  const message = document.getElementById('message');
+
+  function say(text, ng) {
+    message.textContent = text;
+    message.className = ng ? 'ng' : '';
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch('/admin/session', { cache: 'no-store' });
+      const body = await res.json();
+      if (!body.enabled) {
+        state.textContent = 'サーバーに合言葉（ADMIN_TOKEN）が設定されていないので、管理者の仕組みは止まっています。';
+        state.className = '';
+        login.hidden = true;
+        logout.hidden = true;
+        return;
+      }
+      state.textContent = body.admin
+        ? 'このブラウザは管理者です。使った分は記録されません。'
+        : 'このブラウザは管理者ではありません。使った分は記録されます。';
+      state.className = body.admin ? 'on' : '';
+      login.hidden = body.admin;
+      logout.hidden = !body.admin;
+    } catch (e) {
+      state.textContent = '状態を確かめられませんでした。通信を確かめて、もう一度開いてください。';
+    }
+  }
+
+  login.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const token = document.getElementById('token').value;
+    const res = await fetch('/admin/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    if (res.status === 204) {
+      document.getElementById('token').value = '';
+      say('管理者にしました。', false);
+    } else if (res.status === 401) {
+      say('合言葉が違います。', true);
+    } else {
+      say('管理者にできませんでした（' + res.status + '）。', true);
+    }
+    await refresh();
+  });
+
+  document.getElementById('logout-button').addEventListener('click', async () => {
+    await fetch('/admin/session', { method: 'DELETE' });
+    say('管理者をやめました。', false);
+    await refresh();
+  });
+
+  refresh();
+</script>
+</body>
+</html>

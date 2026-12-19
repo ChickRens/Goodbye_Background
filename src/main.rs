@@ -10,7 +10,8 @@
 //! 6. axum でポート `PORT`（デフォルト 3000）を listen。API 以外のパスは `frontend/` を静的配信。
 //!    利用者の IP を取るため `into_make_service_with_connect_info` で serve する
 //!
-//! 必要な環境変数: `DATABASE_URL_SQLITE` または `DATABASE_URL_POSTGRES`、任意で `PORT`。
+//! 必要な環境変数: `DATABASE_URL_SQLITE` または `DATABASE_URL_POSTGRES`、任意で `PORT`、`ADMIN_TOKEN`（管理者の合言葉。
+//! 32 文字以上。`/admin` で入ったブラウザの使った分を記録しない。無ければ全員を記録する）。
 //! 動画切り抜きの環境変数は `.env.example` と `video_cutout::config` を参照。
 //! カレントディレクトリはリポジトリ直下である必要がある（`models/` `frontend/` を相対パスで参照するため）。
 //!
@@ -45,6 +46,7 @@ use crate::{
     composition::{video_wiring::VideoCutoutApp, wiring::App},
     config::CLEANUP_INTERVAL,
     maintenance::deleting_expired_entries::clock::{clock::AppClock, clock_impl::RealClock},
+    presentation::admin::{AdminGate, AdminSetup, MIN_TOKEN_LEN},
     video_cutout::{
         config::VideoCutoutConfig,
         quota::{
@@ -147,7 +149,23 @@ async fn main() {
         }
     });
 
-    let router = router::route(app_for_router.clone(), video, visit_recorder, experiment_recorder);
+    // 管理者（ADMIN_TOKEN を知っている人）のブラウザの使った分は記録しない（presentation::admin）
+    let (admin_gate, admin_setup) = AdminGate::from_env();
+    match admin_setup {
+        AdminSetup::Enabled => println!("管理者: 有効（/admin で入ったブラウザの分は記録しない）"),
+        AdminSetup::Missing => println!("管理者: 無効（ADMIN_TOKEN が無い。全員の分を記録する）"),
+        AdminSetup::TooShort => println!(
+            "管理者: 無効（ADMIN_TOKEN が {MIN_TOKEN_LEN} 文字未満。総当たりで当てられるので使わない。全員の分を記録する）"
+        ),
+    }
+
+    let router = router::route(
+        app_for_router.clone(),
+        video,
+        visit_recorder,
+        experiment_recorder,
+        Arc::new(admin_gate),
+    );
 
     let port: u16 = env::var("PORT")
         .unwrap_or_else(|_| "3000".to_string())

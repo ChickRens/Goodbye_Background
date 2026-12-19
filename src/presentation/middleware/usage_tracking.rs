@@ -4,6 +4,8 @@
 //! 成否は「レスポンス拡張に `UsageStatusExt` があるか」で判定する（`AppError::into_response` が入れる）。
 //! そのため axum 自体が返すエラー（JSON パース失敗の 422、ボディサイズ超過の 413 など）は
 //! `AppError` を経由しないので **成功として記録される** 点に注意。
+//!
+//! 管理者（`presentation::admin`。`mark_admin` が印を付ける）のリクエストは記録しない。
 
 use std::{sync::Arc, time::Instant};
 
@@ -20,7 +22,7 @@ use crate::{
         event::UsageEvent, id::UsageId, operation::UsageOperation, status::UsageStatus,
     },
     composition::wiring::App,
-    presentation::middleware::extension::UsageStatusExt,
+    presentation::middleware::{admin_access::should_record, extension::UsageStatusExt},
 };
 
 pub async fn track_usage(
@@ -28,6 +30,10 @@ pub async fn track_usage(
     request: Request,
     next: Next,
 ) -> Response<Body> {
+    if !should_record(request.extensions()) {
+        return next.run(request).await;
+    }
+
     let id = request
         .headers()
         .get("client-id")

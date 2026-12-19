@@ -53,7 +53,7 @@ main.rs              起動・DB 接続・GC タスク・axum serve
 config.rs            定数（MAX_HISTORY=40, CLEANUP_INTERVAL=60s, TTL_SEC=10min）
 composition/wiring.rs  ★ DI。全オブジェクトの生成と配線。App = ハンドラから見たファサード
 composition/video_wiring.rs  動画切り抜きの DI。VideoCutoutApp = 動画のハンドラから見たファサード
-presentation/        router（ルート定義）, AppError→HTTP 変換, 利用ログミドルウェア, client_ip（回数制限用の IP）
+presentation/        router（ルート定義）, AppError→HTTP 変換, 利用ログミドルウェア, client_ip（回数制限用の IP）, admin（管理者の見分け）
 api/handler/image_cutout/<ep>/  画像切り抜きのエンドポイントごとの handler.rs / request.rs / response.rs
 api/handler/video_cutout/<ep>/  動画切り抜きのエンドポイント（create_job / start_job / get_job / report_event / set_preview_frame / preview_mask）
 video_cutout/        動画切り抜き機能（ジョブ・回数制限・R2/Modal のポート・プレビュー（preview/。SAM2.1 small）・ユースケース・config.rs）
@@ -107,6 +107,10 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
   `client-id` が無いと記録しない）。フロントは `frontend/js/experiment.js` の `joinExperiment()`（client-id から側を決める）。
   今のテストはトップの「お試し画像で始める」（B だけ）。進め方・集計・終わり方は **`docs/ab-tests.md`**。
   振り分けの確認は `node frontend/js/experiment_selftest.mjs`、見た目の確認は URL に `?ab=b`（記録しない）
+- **管理者の分は記録しない**: `ADMIN_TOKEN`（32 文字以上）を `/admin` で入れたブラウザにクッキー `gb_admin` が付き、
+  一番外側のミドルウェア `mark_admin` がリクエストに `AdminAccess` の印を付ける。利用ログ（`track_usage`）・`/track-visit`・
+  `/track-experiment` は `should_record` で印を見て記録を飛ばす。**新しく DB に記録する処理を足したら、同じく `should_record` を見ること**。
+  動画の回数制限は管理者でも数える。設定と使い方は **`docs/admin.md`**
 - **ストアの値は不変**: `get` で `Arc<V>` を取り、clone して変更し、`save/insert` で丸ごと置き換える
 - テストは各ファイル末尾の `#[cfg(test)] mod xxx_test`。時刻が絡むものは `FakeClock` を使う
 - 既存コメント・ドキュメントは日本語。追記も日本語で揃える

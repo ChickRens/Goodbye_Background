@@ -9,20 +9,26 @@ use std::sync::Arc;
 use axum::{
     body::Bytes,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{Extensions, HeaderMap, StatusCode},
 };
 use uuid::Uuid;
 
 use crate::{
+    presentation::middleware::admin_access::should_record,
     analytics::visit_tracking::{event::VisitEvent, visit_recorder::VisitRecorder},
     api::handler::analytics::track_visit::request::TrackVisitRequest,
 };
 
 pub async fn track_visit(
     State(visits): State<Arc<dyn VisitRecorder>>,
+    extensions: Extensions,
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
+    // 管理者（`presentation::admin`）の分は記録しない
+    if !should_record(&extensions) {
+        return StatusCode::NO_CONTENT;
+    }
     let request: TrackVisitRequest = serde_json::from_slice(&body).unwrap_or_default();
     // 利用ログ（track_usage）と同じく、client-id が無い・不正なら None として記録する
     let client_id = headers
