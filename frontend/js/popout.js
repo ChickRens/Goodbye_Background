@@ -119,7 +119,8 @@ export function mountPopout(stage, { ground = 'light' } = {}) {
   const reveal = q('outline-reveal');
   const dashes = [...stage.querySelectorAll('[data-part="outline-dash"]')];
   const kiwiEl = stage.querySelector('#start-kiwi');
-  const kiwi = mountKiwi(kiwiEl, { pose: 'stand', ground });
+  // タップすると反応する（Rive 版のときだけ。kiwi.js の tappable）
+  const kiwi = mountKiwi(kiwiEl, { pose: 'stand', ground, tappable: true });
 
   let t = 0;
   let last = null;

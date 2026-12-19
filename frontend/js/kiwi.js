@@ -399,7 +399,9 @@ export const KIWI_RIV = null;
 // container にキーウィを置いて動かす。まず SVG で動かし、KIWI_RIV があれば Rive の準備ができた所で差し替える。
 // Rive の読み込みに失敗したら SVG のまま。動きを減らす設定では Rive を読まない（SVG の立ち姿の静止画のまま）。
 // 返す { setPose, destroy } は SVG 版と同じ。差し替えの前に呼ばれた setPose も Rive 版に引き継ぐ。
-export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
+// tappable: true にすると、Rive 版のときだけキーウィをタップ（クリック）で反応させる（poke）。
+// まわりがクリックで何かをする場所（ファイルの選択エリアなど）では付けない。SVG 版のままのときは何も起きない。
+export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light', tappable = false } = {}) {
   const svgKiwi = mountSvgKiwi(container, { pose, facing, ground });
   if (!KIWI_RIV || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return svgKiwi;
 
@@ -416,6 +418,12 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   canvas.setAttribute('aria-hidden', 'true');
   if (facing === -1) canvas.classList.add('is-flipped');
 
+  // タップ: 走っている・しょんぼりの間は反応しない（状態を表す動きを邪魔しない）
+  const onTap = (evt) => {
+    evt.stopPropagation();
+    if (riveKiwi && (cur === 'stand' || cur === 'hop')) riveKiwi.poke();
+  };
+
   // SVG で跳ねている途中に差し替わったら、跳ね終わる時刻を過ぎていれば立ち姿から始める
   const startPose = () => (cur === 'hop' && performance.now() - poseAt >= KIWI_HOP_SECONDS * 1000 ? 'stand' : cur);
 
@@ -424,6 +432,10 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
     if (destroyed) { r.destroy(); return; }
     svgKiwi.destroy();
     container.classList.add('kiwi', 'is-rive');
+    if (tappable) {
+      canvas.classList.add('is-tappable');
+      canvas.addEventListener('click', onTap);
+    }
     container.appendChild(canvas);
     r.resize();
     if (startPose() !== cur) r.setPose(cur); // 読み込みの間に姿が変わっていたら合わせる
@@ -464,6 +476,7 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
       destroyed = true;
       if (!riveKiwi) { svgKiwi.destroy(); return; }
       riveKiwi.destroy();
+      canvas.removeEventListener('click', onTap);
       if (observer) observer.disconnect();
       if (resizeObserver) resizeObserver.disconnect();
       if (onVisibility) document.removeEventListener('visibilitychange', onVisibility);

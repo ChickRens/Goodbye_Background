@@ -5,6 +5,7 @@
 // .riv の中で使う名前（rive/kiwi/data/view_models.rml と合わせる）:
 //   mode        … 続く姿。0 = 立つ, 1 = 走る, 2 = しょんぼり
 //   hop         … 合図。1 回喜びジャンプして、mode の姿に戻る
+//   poke        … 合図。タップされた反応（びっくりして跳ね、ふりふりして、mode の姿に戻る）
 //   shadowColor … 足元の影の色
 
 const RUNTIME_JS = 'vendor/rive/rive.js?v=2.61.0';
@@ -85,6 +86,7 @@ export async function mountRiveKiwi(canvas, src, { pose = 'stand', ground = 'lig
           const vm = inst.viewModelInstance;
           const mode = vm && vm.number('mode');
           const hop = vm && vm.trigger('hop');
+          const poke = vm && vm.trigger('poke');
           const shadow = vm && vm.color('shadowColor');
           if (!mode || !hop) { fail(); return; }
           if (shadow) shadow.argb(255, ...(SHADOW[ground] ?? SHADOW.light));
@@ -99,6 +101,10 @@ export async function mountRiveKiwi(canvas, src, { pose = 'stand', ground = 'lig
                 return;
               }
               mode.value = RIVE_MODE[next] ?? RIVE_MODE.stand;
+            },
+            // タップされた反応。.riv に poke が無い（古い .riv）ときは何もしない
+            poke() {
+              if (!destroyed && poke) poke.trigger();
             },
             // 画面の外・タブが裏の間は描くのを止める（戻ると続きから）
             setVisible(on) {

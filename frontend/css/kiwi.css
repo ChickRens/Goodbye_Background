@@ -30,3 +30,10 @@
 .kiwi .kiwi-canvas.is-flipped {
   transform: scaleX(-1);
 }
+
+/* タップで反応するキーウィ（mountKiwi の tappable）。置き場が pointer-events: none でも、canvas だけは押せる */
+.kiwi .kiwi-canvas.is-tappable {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
