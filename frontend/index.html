@@ -46,11 +46,11 @@
 </script>
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.9.2" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.9.2" />
-<link rel="stylesheet" href="css/site.css?v=1.9.2" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.9.2" />
-<link rel="stylesheet" href="css/kiwi.css?v=1.9.2" />
+<link rel="stylesheet" href="css/tokens.css?v=1.10.0" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.10.0" />
+<link rel="stylesheet" href="css/site.css?v=1.10.0" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.10.0" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.10.0" />
 </head>
 <body>
 <header class="site-header">
@@ -82,6 +82,12 @@
         <span class="start-zone-title">写真・動画を選んで始める</span>
         <span class="start-zone-drop">ここにドラッグ＆ドロップもできます</span>
       </label>
+      <!-- A/B テスト（js/experiment.js の TRY_BUTTON）の B だけに出す。押すと例の写真（assets/kiwi-example-before.png）で
+           app.html を開き、そのまま切り抜きを試せる（js/app.js の ?try=1）。A では hidden のまま -->
+      <button type="button" class="btn btn-secondary start-try" id="start-try" hidden>
+        <img class="start-try-thumb" src="assets/kiwi-example-before.png" alt="" width="32" height="32" />
+        お試し画像で始める
+      </button>
       <details class="start-details">
         <summary>くわしく</summary>
         <span class="start-zone-limits">
@@ -147,6 +153,6 @@
     <a href="privacy.html">プライバシーポリシー</a>
   </div>
 </footer>
-<script type="module" src="js/home.js?v=1.9.2"></script>
+<script type="module" src="js/home.js?v=1.10.0"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { getClientId } from './client-id.js?v=1.9.2';
+import { getClientId } from './client-id.js?v=1.10.0';
 
 // 同一オリジンで配信する想定。別ホストの場合はここを書き換える。
 // （別ホストにする場合、バックエンドは CORS で `client-id` ヘッダーを許可する
@@ -353,6 +353,26 @@ export async function previewVideoMask(jobId, timeMs, points) {
 export async function postVisit(body) {
   try {
     await request('/track-visit', {
+      method: 'POST',
+      headers: buildHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+      keepalive: true,
+    });
+  } catch {
+    /* 計測の失敗は無視する（request がコンソールに出している） */
+  }
+}
+
+/**
+ * POST /track-experiment（A/B テストの記録。js/experiment.js から呼ぶ）
+ * request : { experiment, variant: "a" | "b", event: "exposure" | "try_click" | "try_upload" | "own_upload" }
+ *           + ヘッダー client-id（無いと記録されない。A/B は同じ人を追って数えるため）
+ * response: 204（値がおかしくても 204。記録されないだけ）
+ *   - postVisit と同じく keepalive を付け、失敗しても例外は投げない
+ */
+export async function postExperimentEvent(body) {
+  try {
+    await request('/track-experiment', {
       method: 'POST',
       headers: buildHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),

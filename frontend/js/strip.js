@@ -1,6 +1,6 @@
-import { uploadImage } from './api.js?v=1.9.2';
-import { createLocalId } from './id.js?v=1.9.2';
-import { showToast } from './toast.js?v=1.9.2';
+import { uploadImage } from './api.js?v=1.10.0';
+import { createLocalId } from './id.js?v=1.10.0';
+import { showToast } from './toast.js?v=1.10.0';
 
 /**
  * アップロードの入口は2つある。
@@ -45,6 +45,7 @@ export function initStrip({
   clearSavedBtnEl,
   onSelect,
   onClear,
+  onUploaded = () => {},
 }) {
   const thumbs = new Map(); // localId -> { item, btn, dot, del }
 
@@ -132,7 +133,11 @@ export function initStrip({
   // select はリロード後に、前回開いていた写真を開き直すのに使う
   return { handleFiles, select: setActive };
 
-  function handleFiles(fileList) {
+  /**
+   * sample: お試し画像（app.js の ?try=1）なら true。アップロードが成功するたびに onUploaded({ sample }) を呼ぶ
+   * （A/B テストで「自分の写真をアップロードしたか」を数えるため。お試し画像は自分の写真に数えない）
+   */
+  function handleFiles(fileList, { sample = false } = {}) {
     const all = Array.from(fileList || []);
     const files = all.filter((f) => f.type.startsWith('image/'));
     // 動画が混ざっていたら、黙って無視せずに行き先を伝える（写真の画面は写真だけを扱う）
@@ -158,6 +163,7 @@ export function initStrip({
             batch.pending.delete(localId);
             batch.succeeded.add(localId);
             maybeAutoOpen(batch);
+            onUploaded({ sample });
           })
           .catch((err) => {
             store.updateSession(localId, { status: 'error', error: err.message });

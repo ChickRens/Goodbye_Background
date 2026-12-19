@@ -312,6 +312,7 @@ h1, h2, h3 {
         "stage"
         "lead"
         "zone"
+        "try"
         "details"
         "error";
 }
@@ -320,6 +321,7 @@ h1, h2, h3 {
 .start h1 + p { grid-area: lead; margin: 16px 0 24px; font-size: var(--fs-lead); word-break: auto-phrase; text-wrap: balance; }
 .start-stage { grid-area: stage; }
 .start-zone { grid-area: zone; }
+.start-try { grid-area: try; }
 .start-details { grid-area: details; }
 .start-error { grid-area: error; }
 
@@ -462,6 +464,31 @@ h1, h2, h3 {
 
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
 
+/* A/B テストの B だけに出す「お試し画像で始める」（js/home.js）。選択エリアの中のボタンと同じ幅で、その真下の中央に置く。
+   Duolingo の「はじめる」の下の白いボタンと同じ組み合わせ（主役の色は選択エリアの中の 1 つだけ） */
+.start-try {
+    justify-self: center;
+    /* 選択エリアの中のボタンと同じ幅にそろえる（エリアの左右の内側の余白 24px + 枠 2px を引く） */
+    width: min(calc(100% - 52px), var(--btn-width));
+    min-height: 52px;
+    margin-top: 16px;
+    gap: 10px;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+}
+
+.start-try[hidden] { display: none; }
+
+.start-try-thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.start-try:disabled { cursor: progress; opacity: 0.7; }
+
 /* 演出で飛び出して手前に立つキーウィ（js/popout.js が作る #start-kiwi）。位置・幅は popout.js が舞台に対する割合で書く。
    スマホの絵より手前に描く。クリックは受けない */
 .start .start-kiwi {
@@ -486,6 +513,7 @@ h1, h2, h3 {
 @media (max-width: 859.98px) {
     .start { padding: 28px 0 40px; min-height: 0; }
     .start-zone { min-height: 0; padding: 24px 20px; }
+    .start-try { width: min(calc(100% - 44px), var(--btn-width)); } /* エリアの余白が 20px になる分 */
     .start-details { margin-top: 8px; }
 }
 
@@ -502,10 +530,11 @@ h1, h2, h3 {
             "stage title"
             "stage lead"
             "stage zone"
+            "stage try"
             "stage details"
             "stage error"
             "stage .";
-        grid-template-rows: 1fr repeat(5, auto) 1fr;
+        grid-template-rows: 1fr repeat(6, auto) 1fr;
         column-gap: clamp(24px, 4vw, 64px);
     }
     .start-stage {
