@@ -1,0 +1,16 @@
+{
+  "name": "goodbye-background-visual-check",
+  "private": true,
+  "type": "module",
+  "description": "表示崩れの検査（スクリーンショットの差分と、はみ出し・ずれ・重なりの数値チェック）。README.md を参照",
+  "scripts": {
+    "baseline": "node baseline.mjs",
+    "test": "playwright test",
+    "test:layout": "playwright test layout.spec.mjs",
+    "report": "playwright show-report report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "pngjs": "7.0.0"
+  }
+}
