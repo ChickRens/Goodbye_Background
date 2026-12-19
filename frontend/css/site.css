@@ -10,6 +10,22 @@
     --max: 1080px;
     --gutter: 16px;
     --touch: 48px;
+    /* 文字の大きさ（Duolingo のサイトを測った値に合わせる: 2026-12-18）。
+       Duolingo は本文 17px（スマホ）・19px（PC）、見出し 32〜48px、ボタン幅 330px。
+       日本語は同じ px でも字面が大きいので、PC の本文と見出しは 1 段小さくしている */
+    --fs-body: 17px;
+    --fs-lead: 17px;
+    --fs-h1: clamp(1.5rem, 7.5vw, 2rem); /* 幅 320px でも「難しい操作は必要なし！」が 1 行に収まる大きさ */
+    --fs-h2: 1.75rem;
+    --btn-width: 330px;
+}
+
+@media (min-width: 860px) {
+    :root {
+        --fs-body: 18px;
+        --fs-lead: 19px;
+        --fs-h2: 2.5rem;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -20,18 +36,18 @@ body {
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-body);
-    font-size: 16px;
+    font-size: var(--fs-body);
     line-height: 1.75;
     -webkit-tap-highlight-color: transparent;
 }
 
 img { display: block; max-width: 100%; }
 
-a { color: var(--blue); text-underline-offset: 3px; }
-a:hover { color: var(--blue-hover); }
+a { color: var(--accent-text); text-underline-offset: 3px; }
+a:hover { color: var(--accent-text-hover); }
 
 :focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 3px;
 }
 
@@ -44,8 +60,13 @@ a:hover { color: var(--blue-hover); }
     padding: 0 var(--gutter);
 }
 
+/* 幅 360px 未満は 16px のまま（文節の塊が 1 行に収まる幅を残す） */
+@media (min-width: 360px) {
+    :root { --gutter: 20px; }
+}
+
 @media (min-width: 720px) {
-    :root { --gutter: 32px; }
+    :root { --gutter: 48px; }
 }
 
 /* ---------- Header ---------- */
@@ -59,15 +80,50 @@ a:hover { color: var(--blue-hover); }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 60px;
+    min-height: 72px;
 }
 
+/* ロゴ: キーウィの絵 + 主役の色の太字（Duolingo のロゴと同じく、キャラと書体でブランドを見せる） */
 .wordmark {
-    font-weight: 700;
-    font-size: 1.05rem;
-    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+    color: var(--accent-text);
     text-decoration: none;
     line-height: 1.3;
+}
+
+.wordmark::before {
+    content: "";
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    background: url("../assets/favicon-48.png") center / contain no-repeat;
+}
+
+/* 狭い画面では、ロゴ・写真｜動画・お問い合わせを 1 行に収めるため少し小さくする（ロゴは折り返さない） */
+.wordmark { white-space: nowrap; }
+
+/* PC では Duolingo のロゴのように大きめに（絵 36px・文字 22px） */
+@media (min-width: 720px) {
+    .wordmark { gap: 10px; font-size: 1.35rem; }
+    .wordmark::before { width: 36px; height: 36px; }
+}
+
+@media (max-width: 420px) {
+    .wordmark { gap: 6px; font-size: 0.95rem; }
+    .wordmark::before { width: 24px; height: 24px; }
+    /* ロゴ・切り替え・お問い合わせの間を詰めて、幅 320〜360px でも右端がはみ出さないようにする */
+    .site-header .wrap { gap: 8px; }
+    .site-header .header-nav { gap: 4px; }
+}
+
+@media (max-width: 359.98px) {
+    .wordmark { font-size: 0.85rem; }
+    .wordmark::before { width: 20px; height: 20px; }
 }
 
 .header-nav {
@@ -89,18 +145,21 @@ a:hover { color: var(--blue-hover); }
     justify-content: center;
     min-height: var(--touch);
     padding: 0 24px;
-    border-radius: var(--radius);
-    border: 2px solid var(--blue);
+    border-radius: var(--radius-button);
+    border: 2px solid transparent;
     font: inherit;
-    font-weight: 700;
+    font-weight: 800;
     text-decoration: none;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+/* 立体のふち: box-shadow なのでレイアウトの高さは変わらない */
 .btn-primary {
+    border-color: var(--blue);
     background: var(--blue);
     color: var(--on-blue);
+    box-shadow: 0 4px 0 var(--blue-edge);
 }
 
 .btn-primary:hover {
@@ -110,13 +169,22 @@ a:hover { color: var(--blue-hover); }
 }
 
 .btn-secondary {
+    border-color: var(--line);
     background: var(--surface);
-    color: var(--blue);
+    color: var(--accent-text);
+    box-shadow: 0 4px 0 var(--surface-edge);
 }
 
 .btn-secondary:hover {
     background: var(--blue-soft);
-    color: var(--blue-hover);
+    color: var(--accent-text-hover);
+}
+
+/* 押すとふちの分だけ下がる。動きを減らす設定のときは下がらない（ふちはそのまま見える） */
+@media (prefers-reduced-motion: no-preference) {
+    .btn-primary:active { box-shadow: 0 0 0 var(--blue-edge); }
+    .btn-secondary:active { box-shadow: 0 0 0 var(--surface-edge); }
+    .btn:active { transform: translateY(4px); }
 }
 
 .btn-large {
@@ -138,11 +206,13 @@ a:hover { color: var(--blue-hover); }
     background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
+/* 例の枠: Duolingo のカードと同じく、太めのグレーの枠と下だけ太いふち・大きめの角丸 */
 .photo {
     margin: 0;
     overflow: hidden;
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
+    border-radius: 16px;
+    border: 2px solid var(--line);
+    border-bottom-width: 4px;
     background-color: var(--surface);
 }
 
@@ -157,16 +227,9 @@ a:hover { color: var(--blue-hover); }
     object-fit: cover;
 }
 
-/* 元画像の右上に素材由来の「Made with AI」表示があるため、左下を基点に拡大して隠す
-   （本番 landing.css と同じ処理） */
-.photo-before img {
-    transform: scale(1.12);
-    transform-origin: left bottom;
-}
-
 /* ---------- 見出し・本文 ---------- */
 h1, h2, h3 {
-    line-height: 1.4;
+    line-height: 1.35;
     margin: 0;
     /* 文節の途中で折り返さず、行の長さも揃える（「す。」だけが次の行に残るのを防ぐ） */
     word-break: auto-phrase;
@@ -174,7 +237,11 @@ h1, h2, h3 {
 }
 
 .section {
-    padding: 56px 0;
+    padding: 88px 0;
+}
+
+@media (min-width: 860px) {
+    .section { padding: 144px 0; }
 }
 
 .section + .section {
@@ -182,7 +249,7 @@ h1, h2, h3 {
 }
 
 .section-title {
-    font-size: 1.35rem;
+    font-size: var(--fs-h2);
     margin-bottom: 24px;
 }
 
@@ -194,7 +261,7 @@ h1, h2, h3 {
 .site-footer {
     border-top: 1px solid var(--line);
     background: var(--surface);
-    padding: 24px 0;
+    padding: 40px 0;
     font-size: 0.875rem;
     color: var(--ink-muted);
 }
@@ -209,43 +276,6 @@ h1, h2, h3 {
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
-
-/* ---------- 共通部品: 特徴リスト / 手順リスト ---------- */
-.feature-list {
-    list-style: none;
-    margin: 0 0 24px;
-    padding: 0;
-    display: grid;
-    gap: 16px;
-}
-
-@media (min-width: 720px) {
-    /* 写真の特徴3つ + 動画の1つ。幅に合わせて 2〜4 列に並べる */
-    .feature-list { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; }
-}
-
-.feature-list li {
-    display: flex;
-    flex-direction: column;
-}
-
-/* li を flex にすると番号(::marker)が消えるので、手順リストは中の要素を block にする */
-.step-list strong,
-.step-list span {
-    display: block;
-}
-
-.feature-list span { color: var(--ink-muted); }
-
-/* 順番のある手順なので番号付き */
-.step-list {
-    margin: 0 0 32px;
-    padding-left: 1.6em;
-    display: grid;
-    gap: 12px;
-}
-
-.step-list li::marker { color: var(--blue); font-weight: 700; }
 
 .visually-hidden {
     position: absolute;
@@ -262,21 +292,44 @@ h1, h2, h3 {
 .start {
     background: var(--surface);
     border-bottom: 1px solid var(--line);
-    padding: 40px 0 48px;
+    min-height: 80svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 88px 0;
 }
 
-.start-grid {
+/* スマホ（860px 未満）: 1 列・中央寄せ。上から 見出し → 舞台（スマホとキーウィ）→ 説明 → 選択エリア → くわしく。
+   HTML の順（見出し・説明・舞台・選択エリア…）は変えず、grid-template-areas で並べ替える。
+   ボタンが最初の画面から押し出されないよう、上下の余白と選択エリアの高さを詰める */
+.start-main {
+    max-width: 640px;
+    text-align: center;
     display: grid;
-    gap: 32px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "title"
+        "stage"
+        "lead"
+        "zone"
+        "details"
+        "error";
 }
 
-@media (min-width: 860px) {
-    .start-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 48px; }
-}
+.start h1 { grid-area: title; font-size: var(--fs-h1); }
+.start h1 + p { grid-area: lead; margin: 16px 0 24px; font-size: var(--fs-lead); word-break: auto-phrase; text-wrap: balance; }
+.start-stage { grid-area: stage; }
+.start-zone { grid-area: zone; }
+.start-details { grid-area: details; }
+.start-error { grid-area: error; }
 
-.start h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.start h1 + p { margin: 8px 0 24px; }
+/* 演出の舞台（js/popout.js が正方形にし、中にスマホと手前のキーウィを割合で置く）。ここでは幅だけ決める。
+   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは受けない */
+.start-stage {
+    width: calc(min(30svh, 220px) / 0.92);
+    margin: 16px auto 0;
+    pointer-events: none;
+}
 
 /* 写真・動画の選択エリア。アプリのドロップエリアと同じ見た目にして「ここに入れる」と一目で分かるようにする。
    エリア全体が <label> なので、どこを押してもファイル選択が開く。ドラッグ＆ドロップも受け付ける(js/home.js) */
@@ -286,11 +339,12 @@ h1, h2, h3 {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 200px;
-    padding: 24px;
-    border: 2px dashed var(--blue);
-    border-radius: 12px;
-    background: var(--blue-soft);
+    min-height: 240px;
+    padding: 40px 24px;
+    /* 点線と地はグレー寄り・白。主役の色は中のボタンだけに使い、押す所をはっきりさせる */
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    background: var(--surface);
     text-align: center;
     cursor: pointer;
     transition: background-color 0.15s ease;
@@ -298,7 +352,8 @@ h1, h2, h3 {
 
 .start-zone:hover,
 .start-zone.is-dragover {
-    background: var(--blue-soft-hover);
+    background: var(--blue-soft);
+    border-color: var(--blue);
     border-style: solid; /* 破線から実線にして、押せる・落とせる状態をはっきり見せる */
 }
 
@@ -311,28 +366,40 @@ h1, h2, h3 {
 }
 
 .start-input:focus-visible + .start-zone-title {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 4px;
 }
 
 .start-zone-title {
     display: inline-flex;
     align-items: center;
-    min-height: 56px;
-    padding: 0 32px;
-    border-radius: var(--radius);
+    justify-content: center;
+    /* Duolingo の「はじめる」ボタンと同じく、幅をそろえた横長のボタン（狭い画面では枠いっぱい） */
+    width: min(100%, var(--btn-width));
+    min-height: 52px;
+    padding: 0 24px;
+    border-radius: var(--radius-button);
     background: var(--blue);
     color: var(--on-blue);
     font-size: 1.1rem;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    box-shadow: 0 4px 0 var(--blue-edge);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .start-zone:active .start-zone-title {
+        transform: translateY(4px);
+        box-shadow: 0 0 0 var(--blue-edge);
+    }
 }
 
 .start-zone:hover .start-zone-title { background: var(--blue-hover); }
 
 .start-zone-drop {
     color: var(--ink-muted);
-    font-size: 0.875rem;
-    margin-top: 6px;
+    font-size: 0.95rem;
+    margin-top: 12px;
 }
 
 /* PC ではドラッグ＆ドロップもできることを書く。タッチ端末では出さない */
@@ -346,9 +413,9 @@ h1, h2, h3 {
 .start-zone-limits {
     display: grid;
     gap: 2px;
-    margin-top: 12px;
+    margin-top: 8px;
     color: var(--ink-muted);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     line-height: 1.6;
 }
 
@@ -364,7 +431,74 @@ h1, h2, h3 {
     color: var(--ink);
 }
 
+/* 「くわしく」。閉じた状態で始め、開くと制限の 2 行が出る（▸ は summary の既定の印） */
+.start-details {
+    margin-top: 24px;
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+}
+
+/* 押す高さは 44px 以上（文字は小さいまま、上下の余白で確保） */
+.start-details summary { cursor: pointer; padding: 12px 0; }
+
+.start-details .start-zone-limits { max-width: 28rem; margin-left: auto; margin-right: auto; }
+
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
+
+/* 演出で飛び出して手前に立つキーウィ（js/popout.js が作る #start-kiwi）。位置・幅は popout.js が舞台に対する割合で書く。
+   スマホの絵より手前に描く。クリックは受けない */
+.start .start-kiwi {
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 選んだら右へ走って出ていく（home.js が popout の finish() の後に is-running を付ける） */
+.start .start-kiwi.is-running {
+    transform: translateX(120vw);
+    transition: transform 0.6s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .start .start-kiwi.is-running { transform: none; transition: none; }
+}
+
+/* 走って出ていく間に横スクロールが出ないようにする */
+.start { overflow-x: clip; }
+
+/* 並びの切り替え（上の各部品の既定より後に置いて上書きする） */
+@media (max-width: 859.98px) {
+    .start { padding: 28px 0 40px; min-height: 0; }
+    .start-zone { min-height: 0; padding: 24px 20px; }
+    .start-details { margin-top: 8px; }
+}
+
+/* パソコン（860px 以上）: 左の列に舞台、右の列に 見出し → 説明 → 選択エリア → くわしく（左寄せ）。
+   舞台は右の列の高さいっぱいの行にまたがり、上下の中央に置く。スマホの高さは 420px（狭い幅では縮める） */
+@media (min-width: 860px) {
+    .start-main {
+        max-width: var(--max);
+        text-align: left;
+        grid-template-columns: auto minmax(0, 1fr);
+        /* 上下の空き行（.）で右の列を舞台の高さの中で上下中央にそろえる */
+        grid-template-areas:
+            "stage ."
+            "stage title"
+            "stage lead"
+            "stage zone"
+            "stage details"
+            "stage error"
+            "stage .";
+        grid-template-rows: 1fr repeat(5, auto) 1fr;
+        column-gap: clamp(24px, 4vw, 64px);
+    }
+    .start-stage {
+        width: min(calc(420px / 0.92), 38vw);
+        margin: 0;
+        align-self: center;
+    }
+    .start h1 + p { margin: 20px 0 40px; }
+    .start-details .start-zone-limits { margin-left: 0; }
+}
 
 .start-error {
     margin: 8px 0 0;
@@ -373,53 +507,47 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-/* 手順を1行で。番号は CSS で付ける（実際に順番のある手順なので番号付き） */
-.start-flow {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-    margin: 16px 0 0;
-    padding: 0;
-    counter-reset: flow;
-    font-size: 0.92rem;
-    color: var(--ink-muted);
-}
-
-.start-flow li { counter-increment: flow; }
-
-.start-flow li::before {
-    content: counter(flow) ". ";
-    color: var(--blue);
-    font-weight: 700;
-}
-
-/* 切り抜きの例（写真・動画）。それぞれ「前 → 後」を1行に並べ、何が残ってどう仕上がるかを見せる */
-.examples {
+/* 例と特徴の行。スマホは文字が上・例が下、パソコンは 2 列で、2 行目は左右を入れ替える */
+.showcase {
     display: grid;
-    gap: 20px;
+    gap: 32px;
+    align-items: center;
+}
+
+.showcase + .showcase { margin-top: 88px; }
+
+/* 見出しは Duolingo の「free. fun. effective.」と同じく、大きく太く主役の色で。本文はグレーで 1 行を短く */
+.showcase-text h2 {
+    font-size: var(--fs-h2);
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--accent-text);
+    margin-bottom: 20px;
+}
+.showcase-text p { margin: 0; max-width: 26em; font-size: var(--fs-lead); color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
+
+/* スマホでは Duolingo と同じく、見出しと説明を真ん中にそろえる */
+@media (max-width: 859.98px) {
+    .showcase-text,
+    .showcase + p { text-align: center; }
+    .showcase-text p { margin-inline: auto; }
+}
+
+.showcase + p { margin-top: 88px; }
+
+/* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
+.nobr { display: inline-block; }
+
+@media (min-width: 860px) {
+    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 96px; }
+    .showcase-text h2 { margin-bottom: 24px; }
+    .showcase + .showcase { margin-top: 144px; }
+    .showcase + p { margin-top: 144px; }
+    .showcase-reverse .showcase-text { order: 2; }
 }
 
 .example {
     margin: 0;
-}
-
-.example-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 0.875rem;
-    color: var(--ink-muted);
-}
-
-/* 「写真」「動画」の札。ヘッダーの切り替えと同じ言葉にして、どちらの例かをすぐ分かるようにする */
-.example-kind {
-    padding: 1px 10px;
-    border-radius: 999px;
-    background: var(--blue-soft);
-    color: var(--blue);
-    font-weight: 700;
 }
 
 .example-pair {
@@ -433,12 +561,29 @@ h1, h2, h3 {
     color: var(--ink-muted);
 }
 
-#example-photo .photo { aspect-ratio: 4 / 5; }
+#example-photo .photo { aspect-ratio: 4 / 3; }
 
-/* 動画の例の枠。縦長(スマホ撮影)の動画を想定して 4:5 で切り取る。横長の動画にしたときは 16 / 9 などに変える */
+/* 動画の例の枠。キーウィの例は横長（16:9）なので、切り取らずに収まる比にする */
 .example-video-frame {
-    aspect-ratio: 4 / 5;
+    position: relative;
+    aspect-ratio: 16 / 9;
     background: var(--surface);
+}
+
+/* 切り抜き後の動画に付ける「グリーンバック」の札（明るい緑が、合成用の単色だと分かるように） */
+.example-tag {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 1;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1.8;
+    pointer-events: none;
 }
 
 .example-video-frame video {
@@ -453,12 +598,12 @@ h1, h2, h3 {
    ========================================================== */
 .doc {
     max-width: 44rem; /* 日本語で1行が長くなりすぎない幅 */
-    padding-top: 40px;
-    padding-bottom: 64px;
+    padding-top: 64px;
+    padding-bottom: 96px;
 }
 
 .doc h1 { font-size: 1.6rem; margin-bottom: 8px; }
-.doc h2 { font-size: 1.1rem; margin: 32px 0 4px; }
+.doc h2 { font-size: 1.1rem; margin: 48px 0 8px; }
 .doc p, .doc li { color: var(--ink-muted); }
 .doc ul { margin: 0; padding-left: 1.4em; }
 .doc .doc-meta { font-size: 0.875rem; margin: 0 0 24px; }

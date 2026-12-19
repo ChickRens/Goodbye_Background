@@ -1,0 +1,12 @@
+/* キーウィの置き場。大きさ（幅）は使う側の CSS で決める。色は kiwi.js の中（ダークモードでも同じ） */
+.kiwi {
+  display: inline-block;
+  line-height: 0;
+}
+
+.kiwi svg {
+  width: 100%;
+  height: auto;
+  /* 跳ねる（hop）と体が viewBox の上へはみ出すので、切り取らない */
+  overflow: visible;
+}

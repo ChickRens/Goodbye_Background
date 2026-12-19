@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 60 280 230" width="280" height="230">
+  <ellipse id="shadow" cx="150" cy="273" rx="80" ry="9" fill="#C2DCFF"/>
+  <g id="footBack" transform="translate(126 262)"><g transform="scale(0.92)"><rect x="-8" y="-17" width="16" height="17" rx="6" fill="#FFAE52"/><ellipse cx="7" cy="-3" rx="11" ry="5.5" fill="#FFAE52"/></g></g>
+  <g id="bodyRig" transform="translate(150 270)"><g transform="translate(-150 -270)">
+    <g id="wingBack" transform="translate(102 152)"><path transform="rotate(-50) scale(0.55)" d="M0 0 C-8 -18 -34 -34 -60 -30 C-52 -18 -40 -4 -6 10 Z" fill="#1DA7ED"/></g>
+    <g id="tail" fill="#5CD9FF"><circle cx="66" cy="182" r="14"/><circle cx="72" cy="163" r="10.5"/><circle cx="73" cy="200" r="10.5"/></g>
+    <ellipse id="torso" cx="150" cy="180" rx="92" ry="82" fill="#5CD9FF"/>
+    <g id="streaks" stroke="#8FE5FF" stroke-width="7" stroke-linecap="round" fill="none"><path d="M78 150 q22 -12 44 0"/><path d="M72 178 q26 -12 52 0"/><path d="M78 206 q22 -12 44 0"/></g>
+    <ellipse id="belly" cx="176" cy="204" rx="54" ry="54" fill="#8FE5FF"/>
+    <path id="seam" d="M136 126 A52 52 0 0 0 236 126" fill="none" stroke="#38BDFF" stroke-width="6"/>
+    <g id="head" transform="translate(186 150)"><g transform="translate(-186 -150)">
+      <circle id="headBall" cx="186" cy="112" r="52" fill="#5CD9FF"/>
+      <g id="eyeFar" transform="translate(165 104)"><ellipse cx="0" cy="0" rx="9" ry="11.5" fill="#FFFFFF"/><ellipse id="pupilFar" cx="2" cy="1" rx="5.6" ry="6.2" fill="#4A4A4A"/><circle cx="4.2" cy="-2.2" r="2.1" fill="#FFFFFF"/></g>
+      <g id="eyeNear" transform="translate(209 106)"><ellipse cx="0" cy="0" rx="13" ry="14" fill="#FFFFFF"/><ellipse id="pupilNear" cx="3" cy="1" rx="6.8" ry="7.6" fill="#4A4A4A"/><circle cx="5.7" cy="-1.7" r="2.6" fill="#FFFFFF"/></g>
+      <path id="beak" d="M182 122 Q197 110 216 121 L262 172 Q262 181 253 179 Z" fill="#FFAE52" stroke="#FFAE52" stroke-width="5" stroke-linejoin="round"/>
+    </g></g>
+    <g id="wingFront" transform="translate(232 192)"><path transform="rotate(50) scale(0.55)" d="M0 0 C8 -18 34 -34 60 -30 C52 -18 40 -4 6 10 Z" fill="#38BDFF"/></g>
+  </g></g>
+  <g id="footFront" transform="translate(176 268)"><rect x="-8" y="-17" width="16" height="17" rx="6" fill="#FFAE52"/><ellipse cx="7" cy="-3" rx="11" ry="5.5" fill="#FFAE52"/></g>
+</svg>

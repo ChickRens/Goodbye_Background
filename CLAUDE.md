@@ -21,6 +21,12 @@ DATABASE_URL_POSTGRES=postgres://... cargo run -- --postgres                  # 
 cargo test
 cargo check --all-targets
 
+# 配色（frontend/css/tokens.css）を変えたら: 文字と地の組み合わせが 4.5:1 以上か両モードで確かめる（未満なら終了コード 1）
+node scripts/contrast.mjs
+
+# frontend/ の文言を変えたら: 書体（使う文字だけの woff2）を作り直し、足りない文字が無いか確かめる（あれば終了コード 1）
+python3 scripts/fonts/subset.py && python3 scripts/fonts/subset.py --check
+
 # ネットワーク制限下（ort-sys が ONNX Runtime バイナリを DL できない）で型チェックだけしたい場合
 ORT_SKIP_DOWNLOAD=1 cargo check --all-targets
 
@@ -64,6 +70,10 @@ migrations/{sqlite,postgres}/  利用ログテーブルのマイグレーショ�
 analytics/           利用ログ（usage_tracking）と流入元（visit_tracking。utm 付きの URL で来た訪問 → visit_records）の記録（mpsc チャネル → バックグラウンドで INSERT）
 common/              エラー定義マクロ（leaf_error! / leaf_detail_error! / parent_error!）
 ```
+
+マスコットのキーウィはフロントの `frontend/js/kiwi.js`（設計は `frontend/README.md`「キーウィ」）。
+トップの演出（スマホから飛び出すキーウィ）は `frontend/js/popout.js`。森の絵は `frontend/js/forest.js`。
+例の画像・ファビコンは `scripts/kiwi/` のスクリプトで書き出し、`frontend/assets/` に置いて git で管理する。
 
 ## 設計の約束事（コードを変更するときに守ること）
 

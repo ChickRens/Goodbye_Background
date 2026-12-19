@@ -7,9 +7,9 @@
  * 仕様: docs/superpowers/specs/2026-11-09-video-multi-frame-prompts-design.md §6
  */
 
-import { createFramePreview } from './preview.js?v=1.6.2';
-import { MAX_FRAMES, allFramesReady, buildPrompts, canAddFrame, formatFrameTime } from './frames.js?v=1.6.2';
-import { toJobTime } from './trim.js?v=1.6.2';
+import { createFramePreview } from './preview.js?v=1.9.2';
+import { MAX_FRAMES, allFramesReady, buildPrompts, canAddFrame, formatFrameTime } from './frames.js?v=1.9.2';
+import { toJobTime } from './trim.js?v=1.9.2';
 
 /**
  * @param {Object} opts
@@ -43,6 +43,7 @@ export function createFrameSet({ tabsEl, panelsEl, panelTemplate, modeSwitchEl, 
       undoBtn,
       redoBtn,
       statusEl: panel.querySelector('.edit-status'),
+      kiwiEl: panel.querySelector('.vprepare-kiwi'),
       // 見た目のクラス名に頼らないよう、専用の目印で探す（video.html のテンプレート）
       warningEl: panel.querySelector('[data-frame-warning]'),
       onChange: () => {
@@ -108,6 +109,7 @@ export function createFrameSet({ tabsEl, panelsEl, panelTemplate, modeSwitchEl, 
     // （外さないと、モードのボタンの表示を自分のモードで上書きし、表示と実際のモードがずれる）
     frame.preview.setActive(false);
     frame.preview.reset();
+    frame.preview.destroy(); // キーウィの監視を外す
     frame.panel.remove();
     frames = frames.filter((f) => f !== frame);
     if (active === frame) select(frames[0]);
@@ -183,6 +185,7 @@ export function createFrameSet({ tabsEl, panelsEl, panelTemplate, modeSwitchEl, 
     for (const f of frames) {
       f.preview.setActive(false); // remove() と同じ理由
       f.preview.reset();
+      f.preview.destroy();
       f.panel.remove();
     }
     frames = [];

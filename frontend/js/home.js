@@ -4,8 +4,9 @@
  *   - 動画(1本)     → handoff.js に保存して video.html へ（js/video/page.js が取り出して範囲の選択から始める）
  * 写真と動画を一緒に選んだとき・動画を2本以上選んだときは、移動せずにエリアの下で選び直してもらう。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.6.2';
-import { trackVisit } from './visit.js?v=1.6.2';
+import { saveFiles, saveVideo } from './handoff.js?v=1.9.2';
+import { trackVisit } from './visit.js?v=1.9.2';
+import { mountPopout } from './popout.js?v=1.9.2';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
@@ -13,6 +14,13 @@ trackVisit();
 const zone = document.getElementById('start-zone');
 const input = document.getElementById('start-input');
 const errorEl = document.getElementById('start-error');
+
+// 演出: スマホの写真からキーウィが切り抜かれて飛び出し、手前に立つ（1 回だけ。js/popout.js）。
+// 地面の影だけダークモードに合わせる（色そのものは変えない。表示中の切り替えには追従しない）
+const popout = mountPopout(document.getElementById('start-stage'), {
+  ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+});
+const { kiwiEl, kiwi } = popout;
 
 // iPhone などで file.type が空のことがあるので、拡張子でも見分ける
 const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov)$/i;
@@ -44,6 +52,11 @@ async function start(fileList) {
 
   errorEl.hidden = true;
   zone.classList.add('is-busy');
+  // 選んだら、キーウィが右へ走って出ていく（動きを減らす設定では CSS が動かさない）。
+  // 演出の途中なら先に最後の場面にして、跳ぶ位置の計算と走り去る動きがぶつからないようにする
+  popout.finish();
+  kiwi.setPose('run');
+  kiwiEl.classList.add('is-running');
   // 受け渡しに失敗したら、移動先の画面でその旨を伝えて選び直してもらう
   if (videos.length === 1) {
     const saved = await saveVideo(videos[0]);
@@ -70,13 +83,21 @@ zone.addEventListener('drop', (evt) => {
   start(evt.dataTransfer.files);
 });
 
-// 戻るボタンでキャッシュから表示されたとき、処理中の表示を消す
-window.addEventListener('pageshow', () => zone.classList.remove('is-busy'));
+// 戻るボタンでキャッシュから表示されたとき、処理中の表示を消す（演出はやり直さない。キーウィは手前に立つ）
+// 初めて開いたときの pageshow（load の直後）では何もしない。跳んでいる途中の hop を止めてしまうため
+window.addEventListener('pageshow', (evt) => {
+  if (!evt.persisted) return;
+  zone.classList.remove('is-busy');
+  kiwiEl.classList.remove('is-running');
+  kiwi.setPose('stand');
+});
 
 // ---------- 切り抜きの例（動画） ----------
-// 例の動画(assets/example-video-*.mp4)は git 管理外。置かれていない・再生できないときは、
+// 例の動画(assets/kiwi-example-*.mp4)が置かれていない・再生できないときは、
 // 壊れた枠を見せないよう、動画の例をまるごと隠す（写真の例だけが残る）
 const videoExample = document.getElementById('example-video');
+// 動画の例を止めて見せるときのコマ（秒）。poster の画像もこの時刻で書き出している（frontend/README.md「ファイル構成」）
+const EXAMPLE_STILL_SECONDS = 1.5;
 if (videoExample) {
   const videos = videoExample.querySelectorAll('video');
   const hide = () => { videoExample.hidden = true; };
@@ -92,6 +113,11 @@ if (videoExample) {
       v.removeAttribute('autoplay');
       v.pause();
       v.controls = true;
+      // 止めて見せるコマは、キーウィが枠の中に全身入っている所（最初のコマはキーウィが左端で切れている）。
+      // 再生前は同じコマの poster（assets/kiwi-example-*-poster.webp）が出ている
+      const seek = () => { if (v.paused && v.currentTime === 0) v.currentTime = EXAMPLE_STILL_SECONDS; };
+      if (v.readyState >= 1) seek();
+      else v.addEventListener('loadedmetadata', seek, { once: true });
     }
   } else if (videos.length === 2) {
     // 切り抜き前と後を同じ瞬間で見比べられるよう、後の動画を前の動画の再生位置に合わせ続ける

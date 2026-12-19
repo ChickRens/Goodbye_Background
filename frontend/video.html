@@ -7,11 +7,14 @@
 <title>動画の切り抜き｜Goodbye Background</title>
 <!-- app.html と同じ理由で検索結果には出さない（紹介ページに評価を集める） -->
 <meta name="robots" content="noindex, follow" />
-<link rel="stylesheet" href="css/tokens.css?v=1.6.2" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.6.2" />
-<link rel="stylesheet" href="css/style.css?v=1.6.2" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.6.2" />
-<link rel="stylesheet" href="css/video.css?v=1.6.2" />
+<link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="css/tokens.css?v=1.9.2" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.9.2" />
+<link rel="stylesheet" href="css/style.css?v=1.9.2" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.9.2" />
+<link rel="stylesheet" href="css/video.css?v=1.9.2" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.9.2" />
 <link rel="icon" type="image/png" href="video-favicon.png" />
 <link rel="apple-touch-icon" href="video-favicon.png" />
 </head>
@@ -59,7 +62,8 @@
       <div class="vstage-item" data-views="select">
         <input id="video-file" type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" hidden />
         <button id="select-btn" type="button" class="vselect">
-          <svg class="vselect-icon" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <!-- 動画が無い間に立って待つキーウィ（飾り。js/video/page.js） -->
+          <span id="select-kiwi" class="vselect-kiwi kiwi" aria-hidden="true"></span>
           <span class="vselect-title">動画を選ぶ</span>
           <span class="vselect-note">MP4・MOV／200MB まで</span>
         </button>
@@ -92,7 +96,8 @@
               <canvas role="img" aria-label="点を打つフレーム。タップした位置を残す／消す対象として指定できます"></canvas>
               <!-- 準備中だけフレームの上に重ねる。読み上げは下の .edit-status（role="status"）が担う -->
               <div class="vprepare" aria-hidden="true">
-                <span class="vwait-spinner"></span>
+                <!-- 待ち時間のキーウィ（飾り）。js/video/preview.js が mount し、「準備中」の文言のときだけ走らせる -->
+                <span class="vprepare-kiwi kiwi"></span>
                 <span class="vprepare-text">切り抜きの準備中…</span>
                 <span class="vprepare-sub">数秒かかります。終わるとタップできるようになります</span>
               </div>
@@ -116,8 +121,10 @@
 
       <!-- 完成 -->
       <div class="vstage-item vstage-result" data-views="result">
+        <!-- 書き出しのキーウィ（飾り）。書き出しの間は走り、失敗・やり直しでしょんぼりする（立ったまま残る）。完成したら隠す。
+             .vwait の中に置くと完成・失敗で .vwait ごと隠れるので外に置く。出し消しと動きは js/video/page.js -->
+        <span id="job-kiwi" class="vmeter-kiwi kiwi" aria-hidden="true"></span>
         <div id="job-wait" class="vwait">
-          <span class="vwait-spinner" aria-hidden="true"></span>
           <!-- 処理の割合が分かる間(tracking)は値を、分からない間（準備中など）は値なしの動き続けるメーターを出す -->
           <div class="vmeter">
             <progress id="job-progress" class="vmeter-bar" max="1" aria-label="切り抜きの進み具合"></progress>
@@ -211,6 +218,8 @@
         <p id="job-status" class="vjob-status" role="status" aria-live="polite"></p>
         <p id="job-failure" class="valert" role="alert" hidden></p>
         <div id="job-done" class="vdone" hidden>
+          <!-- 完成したら跳ねて喜ぶキーウィ（飾り）。結果の動画の大きさは変えないよう、ステージではなくこの欄に置く -->
+          <span id="done-kiwi" class="vdone-kiwi kiwi" aria-hidden="true"></span>
           <a id="download-link" class="primary-btn vdownload" href="#" download target="_blank" rel="noopener">ダウンロード</a>
           <p class="vnote">ダウンロードできるのは 10 分間です。</p>
         </div>
@@ -245,6 +254,6 @@
   </main>
 </div>
 
-<script type="module" src="js/video/page.js?v=1.6.2"></script>
+<script type="module" src="js/video/page.js?v=1.9.2"></script>
 </body>
 </html>

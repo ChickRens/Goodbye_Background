@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>キーウィの自己テスト</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 16px; }
+  .ok { color: #2a7a4b; }
+  .ng { color: #b3261e; font-weight: bold; }
+</style>
+</head>
+<body>
+<!--
+  kiwi.js の純粋関数（絵と走りの計算）と、トップの演出 popout.js（スマホから飛び出すキーウィ）を確かめる。
+  ES モジュールなので file:// では開けない。`python3 -m http.server 8123 -d frontend` で配信して開く。
+  （#summary の data-failures に失敗件数が入る）
+-->
+<h1>キーウィの自己テスト</h1>
+<ul id="results"></ul>
+<p id="summary"></p>
+<script type="module">
+  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.9.2';
+  import { POPOUT_TIMES, popoutState, popoutJumpPos, phoneSvg, mountPopout } from './popout.js?v=1.9.2';
+
+
+  // mountKiwi 用の偽物: rAF は手で進める（予約中の本数を数える）、matchMedia・IntersectionObserver も差し替える
+  function withFake(opts, fn) {
+    const { reduced = false, io = false } = opts;
+    const saved = {
+      raf: window.requestAnimationFrame, caf: window.cancelAnimationFrame,
+      mm: window.matchMedia, io: window.IntersectionObserver,
+    };
+    const queue = new Map();
+    let nextId = 1;
+    window.requestAnimationFrame = (cb) => { const id = nextId++; queue.set(id, cb); return id; };
+    window.cancelAnimationFrame = (id) => { queue.delete(id); };
+    window.matchMedia = (q) => ({ matches: reduced && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} });
+    const observers = [];
+    if (io) {
+      window.IntersectionObserver = class {
+        constructor(cb) { this.cb = cb; observers.push(this); }
+        observe() {}
+        disconnect() { this.gone = true; }
+      };
+    }
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const env = {
+      el, observers,
+      pending: () => queue.size,
+      step(ts) { const cbs = [...queue.values()]; queue.clear(); cbs.forEach((cb) => cb(ts)); },
+      part: (name, root = el) => root.querySelector(`[data-part="${name}"]`),
+      setHidden(v) { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); },
+    };
+    try {
+      return fn(env);
+    } finally {
+      env.setHidden(false);
+      el.remove();
+      window.requestAnimationFrame = saved.raf; window.cancelAnimationFrame = saved.caf;
+      window.matchMedia = saved.mm; window.IntersectionObserver = saved.io;
+    }
+  }
+
+
+  // 小数を丸めて比べる（浮動小数の誤差で落ちないように）
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+  // 演出の「最後の場面」: 画面の中のキーウィと点線が消え、手前のキーウィが見えている
+  const isGone = (node) => node.getAttribute('display') === 'none' || node.hasAttribute('hidden');
+  const finalScene = (stage, p) => [isGone(stage.querySelector('[data-part="phone-kiwi"]')), isGone(stage.querySelector('[data-part="outline"]')), p.kiwiEl.style.visibility !== 'hidden'];
+  // 手前のキーウィが着地の位置にいる（left・top が popoutJumpPos(1)、大きさの transform は外してある）
+  const atLanding = (p) => { const end = popoutJumpPos(1); return [r3(parseFloat(p.kiwiEl.style.left) / 100) === r3(end.x), r3(parseFloat(p.kiwiEl.style.top) / 100) === r3(end.y), p.kiwiEl.style.transform]; };
+
+  const cases = [
+    ['走りの値（2026-12-17 にオーナーの「躍動感を」で調整したもの）', () => KIWI_RUN,
+      { cycle: 0.36, bounce: 11, squash: 9, lean: 14, rock: 3, headBob: 6, headLag: 25, tailWag: 16,
+        stride: 60, lift: 28, toe: 22, dust: true, shadowOn: true, blink: true }],
+    ['t=0 は着地: 体は地面の高さ', () => kiwiPose(0).bodyY, 0],
+    ['1/4 周期で体がいちばん高い', () => Math.round(kiwiPose(KIWI_RUN.cycle / 4).bodyY), -11],
+    ['前のめりは 14° を中心に ±3°', () => [0, 0.1, 0.2, 0.3].every(t => Math.abs(kiwiPose(t).lean - 14) <= 3), true],
+    ['足は地面より下に行かない', () => Array.from({ length: 50 }, (_, i) => kiwiPose(i * 0.01)).every(p => p.feet.every(f => f.y <= 250)), true],
+    ['2 本の足は逆の位相（片方が上がると片方は地面）', () => { const p = kiwiPose(KIWI_RUN.cycle / 4); return [p.feet[0].y < 250, p.feet[1].y === 250]; }, [true, true]],
+    ['まばたきは 2.6 秒ごとの 0.14 秒だけ', () => [kiwiPose(0.07).blink > 0.9, kiwiPose(1).blink, kiwiPose(2.67).blink > 0.9], [true, 0, true]],
+    ['同じ時刻なら同じ SVG（書き出しが毎回同じになる）', () => kiwiSvg({ pose: 'run', t: 1.234 }) === kiwiSvg({ pose: 'run', t: 1.234 }), true],
+    ['SVG に NaN が混ざらない', () => ['stand', 'run'].some(p => [0, 0.21, 3.3].some(t => kiwiSvg({ pose: p, t }).includes('NaN'))), false],
+    ['体の色・くちばしの色・境目の線の色', () => ['hsl(194 100% 68%)', 'hsl(32 100% 66%)', 'hsl(200 100% 61%)'].every(c => kiwiSvg().includes(c)), true],
+    ['表示範囲は固定', () => kiwiSvg().includes(`viewBox="${KIWI_VIEWBOX}"`), true],
+    ['飾りなので aria-hidden', () => kiwiSvg().includes('aria-hidden="true"'), true],
+    ['立ち姿は息だけ（4 秒まで体の高さ・前のめりは動かず、大きさの変化は 3% 以内）', () => Array.from({ length: 400 }, (_, i) => kiwiStandPose(i * 0.01)).every(p => p.bodyY === 0 && p.lean === 0 && Math.abs(p.sy - 1) < 0.03 && Math.abs(p.sx - 1) < 0.03), true],
+    ['立ち姿は息で時刻ごとに形が変わる', () => kiwiSvg({ t: 0.6 }) !== kiwiSvg({ t: 1.8 }), true],
+    ['左向きは左右反転の transform が付く', () => kiwiSvg({ facing: -1 }).includes('scale(-1 1)'), true],
+    ['土ぼこりは着地の直後だけ（t=0.05 で出て、着地から 0.42 秒を過ぎた粒は消える）', () => [kiwiSvg({ pose: 'run', t: 0.05 }).includes('hsl(40 100% 88%)'), kiwiSvg({ pose: 'stand', t: 0.05 }).includes('hsl(40 100% 88%)')], [true, false]],
+    ['紺の地では影を暗い色に', () => [kiwiSvg({ ground: 'dark' }).includes('hsl(222 100% 12%)'), kiwiSvg().includes('hsl(214 100% 88%)')], [true, true]],
+    ['id を変えると clipPath の id も別になる（同じページに複数匹置ける）', () => [kiwiSvg({ id: 'a' }).includes('id="a-clip-body"'), kiwiSvg({ id: 'b' }).includes('id="b-clip-body"'), kiwiSvg({ id: 'a' }) === kiwiSvg({ id: 'b' })], [true, true, false]],
+    ['同じ id なら同じ文字列、clip-path の参照も同じ id', () => { const s = kiwiSvg({ id: 'a', pose: 'run', t: 1 }); return [s === kiwiSvg({ id: 'a', pose: 'run', t: 1 }), s.includes('url(#a-clip-body)')]; }, [true, true]],
+    ['mountKiwi は svg を 1 つ入れ、aria-hidden', () => withFake({}, ({ el }) => { const k = mountKiwi(el); const r = [el.querySelectorAll('svg').length, el.querySelector('svg').getAttribute('aria-hidden'), el.classList.contains('kiwi')]; k.destroy(); return r; }), [1, 'true', true]],
+    ['立ち姿もまばたきのために rAF を 1 本回す', () => withFake({}, ({ el, pending }) => { const k = mountKiwi(el); const r = pending(); k.destroy(); return r; }), 1],
+    ['setPose を続けて呼んでも 1 本だけ', () => withFake({}, ({ el, pending, step }) => { const k = mountKiwi(el); k.setPose('run'); k.setPose('run'); k.setPose('run'); const a = pending(); step(1000); const b = pending(); k.setPose('stand'); k.setPose('stand'); const c = pending(); k.destroy(); return [a, b, c]; }), [1, 1, 1]],
+    ['走ると体の transform が毎フレーム変わる', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el, { pose: 'run' }); step(1000); const a = part('upper').getAttribute('transform'); step(1100); const b = part('upper').getAttribute('transform'); k.destroy(); return a !== b; }), true],
+    ['setPose(run) は着地（t=0）から走り出す', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(5000); k.setPose('run'); step(9000); const a = part('upper').getAttribute('transform'); const ref = document.createElement('div'); document.body.appendChild(ref); const k2 = mountKiwi(ref, { pose: 'run' }); step(100); const b = part('upper', ref).getAttribute('transform'); k.destroy(); k2.destroy(); ref.remove(); return a === b; }), true],
+    ['destroy で rAF が止まり、置き場が空になる', () => withFake({}, ({ el, pending, step }) => { const k = mountKiwi(el, { pose: 'run' }); step(1000); k.destroy(); const r = [pending(), el.innerHTML, el.classList.contains('kiwi')]; step(1100); return [...r, pending()]; }), [0, '', false, 0]],
+    ['destroy を 2 回呼んでも壊れない', () => withFake({}, ({ el }) => { const k = mountKiwi(el); k.destroy(); k.destroy(); k.setPose('run'); return el.innerHTML; }), ''],
+    ['document.hidden の間は描かない（戻すと続きから）', () => withFake({}, ({ el, step, pending, part, setHidden }) => {
+      const k = mountKiwi(el, { pose: 'run' }); step(1000); step(1100);
+      const a = part('upper').getAttribute('transform');
+      setHidden(true); document.dispatchEvent(new Event('visibilitychange')); step(1200); step(5000);
+      const b = part('upper').getAttribute('transform'); const p1 = pending();
+      setHidden(false); document.dispatchEvent(new Event('visibilitychange')); const p2 = pending();
+      step(9000); const c = part('upper').getAttribute('transform'); step(9100); const d = part('upper').getAttribute('transform');
+      k.destroy(); return [a === b, p1, p2, c === a, d !== c];
+    }), [true, 0, 1, true, true]],
+    ['IntersectionObserver が見えないと言う間は rAF を予約しない', () => withFake({ io: true }, ({ el, pending, step, observers }) => {
+      const k = mountKiwi(el, { pose: 'run' }); const a = pending();
+      observers[0].cb([{ isIntersecting: false }]); const b = pending(); step(1000); const c = pending();
+      observers[0].cb([{ isIntersecting: true }]); const d = pending();
+      k.destroy(); return [a, b, c, d, observers[0].gone === true];
+    }), [1, 0, 0, 1, true]],
+    ['まだ見えているか分からない間は見えている扱い', () => withFake({ io: true }, ({ el, pending }) => { const k = mountKiwi(el, { pose: 'run' }); const r = pending(); k.destroy(); return r; }), 1],
+    ['prefers-reduced-motion では rAF を予約せず立ち姿で目を開けたまま', () => withFake({ reduced: true }, ({ el, pending, part }) => {
+      const k = mountKiwi(el, { pose: 'run' }); const a = pending(); const t0 = part('upper').getAttribute('transform'); const eye0 = part('eye').innerHTML;
+      k.setPose('run'); const b = pending(); k.destroy();
+      return [a, b, t0 === part('upper', (() => { const d = document.createElement('div'); d.innerHTML = kiwiSvg(); return d; })()).getAttribute('transform'), eye0.includes('<circle')];
+    }), [0, 0, true, true]],
+    ['まばたきで目が閉じる（立ち姿、2.6 秒周期の 0.07 秒後）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); step(70); const closed = part('eye').innerHTML.includes('<path'); step(1000); const open = part('eye').innerHTML.includes('<circle'); k.destroy(); return [closed, open]; }), [true, true]],
+    ['影の色は ground で決まる', () => withFake({}, ({ el, part }) => { const k = mountKiwi(el, { ground: 'dark' }); const r = part('shadow').getAttribute('fill'); k.destroy(); return r; }), 'hsl(222 100% 12%)'],
+    ['2 匹置くと clipPath の id が別で、それぞれ自分の clipPath を参照する', () => withFake({}, ({ el }) => {
+      const el2 = document.createElement('div'); document.body.appendChild(el2);
+      const k1 = mountKiwi(el); const k2 = mountKiwi(el2);
+      const id = (e) => e.querySelector('clipPath').id;
+      const ref = (e) => e.querySelector('[clip-path]').getAttribute('clip-path');
+      const r = [id(el) !== id(el2), ref(el) === `url(#${id(el)})`, ref(el2) === `url(#${id(el2)})`];
+      k1.destroy(); k2.destroy(); el2.remove(); return r;
+    }), [true, true, true]],
+    ['跳ねる長さと最初のしぐさの時刻', () => [KIWI_HOP_SECONDS, KIWI_IDLE_FIRST], [1, 4]],
+    ['立ち姿の t=0 は息の真ん中で動きの無い形（t=0 で書き出す例の画像・ファビコンが変わらない）', () => { const p = kiwiStandPose(0); return [p.bodyY, p.lean, p.headRot, r3(p.tail), r3(p.headY), r3(p.sx), r3(p.sy)]; }, [0, 0, 0, 0, 0, 1, 1]],
+    ['30 秒の間に首かしげ（くちばしが上: headRot < -8）・つつき（lean > 15 かつ headRot > 20）・その場で弾む（bodyY < -8）が全部出る', () => { const ps = Array.from({ length: 3000 }, (_, i) => kiwiStandPose(i * 0.01)); return [ps.some(p => p.headRot < -8), ps.some(p => p.lean > 15 && p.headRot > 20), ps.some(p => p.bodyY < -8)]; }, [true, true, true]],
+    ['しぐさの始まりの間隔は 4〜7 秒で、全部同じではない', () => { /* 0.01 秒刻みで「動いていない → 動いている」になった時刻を集め、隣どうしの差を見る */ const starts = []; let prev = false; for (let i = 0; i < 6000; i++) { const p = kiwiStandPose(i * 0.01); const moving = p.lean !== 0 || p.headRot !== 0 || p.bodyY !== 0; if (moving && !prev && (starts.length === 0 || i * 0.01 - starts[starts.length - 1] > 1)) starts.push(i * 0.01); /* 1 つのしぐさの中の切れ目（弾む 2 回の間など）は数えない */ prev = moving; } const gaps = starts.slice(1).map((s, i) => s - starts[i]); return [starts.length >= 6, gaps.every(g => g >= 4 - 0.01 && g <= 7 + 0.01), new Set(gaps.map(g => g.toFixed(1))).size > 1]; }, [true, true, true]],
+    ['同じ時刻なら同じ立ち姿（決まった種から間隔を決める）', () => JSON.stringify(kiwiStandPose(17.3)) === JSON.stringify(kiwiStandPose(17.3)), true],
+    ['跳ねる: 0・0.5・1.0 秒は地面、0.25 秒は 45 以上・0.75 秒は 30 以上高い（1 回目が高い）', () => { const y = t => kiwiHopPose(t).bodyY; return [y(0), y(0.5), y(1), y(0.25) < -45, y(0.75) < -30, y(0.25) < y(0.75)]; }, [0, 0, 0, true, true, true]],
+    ['跳ねる: 跳ぶ前にしゃがんでつぶれ（0.04 秒）、着地でもつぶれる（0.45 秒）', () => [kiwiHopPose(0.04).sy < 0.9, kiwiHopPose(0.45).sy < 0.95, kiwiHopPose(0.04).bodyY], [true, true, 0]],
+    ['跳ねる: いちばん高い所でうれしそうに目を細める（閉じた目）', () => kiwiSvg({ pose: 'hop', t: 0.27 }).includes('<path d="M229'), true],
+    ['跳ねる: 足も体と一緒に上がり、立ち姿の足より下に行かない', () => { const base = kiwiStandPose(0).feet; return Array.from({ length: 101 }, (_, i) => kiwiHopPose(i * 0.01)).every(p => p.feet.every((f, k) => f.y <= base[k].y + 0.0001)) && kiwiHopPose(0.25).feet[1].y < base[1].y - 20; }, true],
+    ['跳ね終わり（1 秒以後）は立ち姿と同じ', () => kiwiSvg({ pose: 'hop', t: 1.2 }) === kiwiSvg({ t: 0.2 }), true],
+    ['しょんぼり: 0 秒は立ち姿、0.55 秒以後はうつむき・尻尾が下がり・目が半分閉じたまま（息だけ続く）', () => { const a = kiwiSadPose(0); const b = kiwiSadPose(0.55); const c = kiwiSadPose(9); return [a.headRot, b.headRot > 20, b.tail < -15, b.blink > 0.3 && b.blink < 0.85, [b.headRot, b.tail, b.blink, b.lean].join() === [c.headRot, c.tail, c.blink, c.lean].join(), b.sy < 1]; }, [0, true, true, true, true, true]],
+    ['しょんぼり: うつむきは少し行き過ぎてから戻る', () => [0.3, 0.35, 0.4, 0.45].some(t => kiwiSadPose(t).headRot > 25.5), true],
+    ['4 つの pose の SVG に NaN が混ざらない', () => ['stand', 'run', 'hop', 'sad'].some(p => [0, 0.21, 0.5, 3.3, 12.7].some(t => kiwiSvg({ pose: p, t }).includes('NaN'))), false],
+    ['hop は跳ね終わると自分で立ち姿に戻る（transform が立ち姿と同じ）', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); step(0); const stand = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(400); const mid = part('upper').getAttribute('transform'); step(1300); step(1400); const end = part('upper').getAttribute('transform'); const ref = document.createElement('div'); ref.innerHTML = kiwiSvg({ t: 0.3 }); k.destroy(); return [mid !== stand, end === ref.querySelector('[data-part="upper"]').getAttribute('transform')]; }), [true, true]],
+    ['跳ねている途中に setPose(run) すると走り、後から立ち姿に戻されない', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(100); step(300); k.setPose('run'); step(400); step(2000); step(2100); const a = part('upper').getAttribute('transform'); step(2200); const b = part('upper').getAttribute('transform'); k.destroy(); return a !== b; }), true],
+    ['跳ね終わって立った後に setPose(hop) をもう一度呼ぶと、また跳ねる', () => withFake({}, ({ el, step, part }) => { const k = mountKiwi(el); k.setPose('hop'); step(0); step(1500); k.setPose('hop'); step(1600); step(1800); const a = part('upper').getAttribute('transform'); k.destroy(); return a.includes('translate(0 -'); }), true],
+    ['動きを減らす設定では hop・sad も立ち姿のまま', () => withFake({ reduced: true }, ({ el, step, part }) => { const k = mountKiwi(el); const a = part('upper').getAttribute('transform'); k.setPose('hop'); step(100); step(350); const b = part('upper').getAttribute('transform'); k.setPose('sad'); step(900); const c = part('upper').getAttribute('transform'); k.destroy(); return [a === b, a === c]; }), [true, true]],
+    // ---- トップの演出（popout.js）----
+    ['演出の段階: 写真 → 点線 → 跳ぶ → 立つ', () => [-1, 0, 0.6, 1.99, 2.0, 2.99, 3.0, 99].map(t => popoutState(t).phase), ['photo', 'photo', 'trace', 'trace', 'jump', 'jump', 'done', 'done']],
+    ['点線の進みと跳ぶ進み（0〜1）', () => [popoutState(0).trace, popoutState(0.6).trace, r3(popoutState(1.3).trace), popoutState(2.5).trace, popoutState(2.0).jump, r3(popoutState(2.5).jump), popoutState(99).jump], [0, 0, 0.5, 1, 0, 0.5, 1]],
+    ['キーウィがスマホの中にいるのは跳ぶ前まで', () => [0, 1.9, 2.0, 3.5].map(t => popoutState(t).kiwiInPhone), [true, true, false, false]],
+    ['段階の時刻は 0.6・2.0・3.0 秒、跳ぶ長さは KIWI_HOP_SECONDS', () => [POPOUT_TIMES, r3(POPOUT_TIMES.done - POPOUT_TIMES.jump) === KIWI_HOP_SECONDS], [{ trace: 0.6, jump: 2.0, done: 3.0 }, true]],
+    ['跳ぶ道筋: 終点は大きさ 1、始点は 1 より小さく、真ん中は両端より上', () => { const a = popoutJumpPos(0), m = popoutJumpPos(0.5), b = popoutJumpPos(1); return [r3(b.scale), a.scale < 1, m.y < Math.min(a.y, b.y), [a, m, b].every(q => q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1)]; }, [1, true, true, true]],
+    ['スマホの SVG: 森の奥 → 画面の中のキーウィ → 森の手前 → 点線の順、色は変数', () => { const s = phoneSvg({ ground: 'light' }); const i = (k) => s.indexOf(k); return [i('data-part="forest-back"') < i('data-part="phone-kiwi"'), i('data-part="phone-kiwi"') < i('data-part="forest-front"'), i('data-part="forest-front"') < i('data-part="outline"'), i('data-part="outline"') > 0, s.includes('var(--phone-frame)'), s.includes('var(--surface)'), s.includes('NaN'), s.includes('aria-hidden="true"')]; }, [true, true, true, true, true, true, false, true]],
+    ['mountPopout: 最初は画面の中にキーウィ、手前のキーウィは隠れている。id は start-kiwi', () => withFake({}, ({ el }) => { const p = mountPopout(el, { ground: 'light' }); const r = [isGone(el.querySelector('[data-part="phone-kiwi"]')), p.kiwiEl.style.visibility, p.kiwiEl.id, el.contains(p.kiwiEl), typeof p.kiwi.setPose]; p.destroy(); return r; }), [false, 'hidden', 'start-kiwi', true, 'function']],
+    ['mountPopout: 2.1 秒で画面の中のキーウィと点線が消え、手前のキーウィが跳んでいる', () => withFake({}, ({ el, step }) => { const p = mountPopout(el, { ground: 'light' }); step(1000); step(3100); const r = finalScene(el, p); p.destroy(); return r; }), [true, true, true]],
+    ['mountPopout: 点線は途中まで描かれている（1.3 秒で半分）', () => withFake({}, ({ el, step }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(1300); const m = el.querySelector('[data-part="outline-reveal"]').getAttribute('stroke-dasharray'); p.destroy(); return m; }), '500 2000'],
+    ['mountPopout: 3.1 秒で着地の位置に立ち、演出の rAF は止まる（残るのはキーウィのまばたきの 1 本）', () => withFake({}, ({ el, step, pending }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(2100); step(3100); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 1]],
+    ['finish(): 跳んでいる途中でも最後の場面になり、2 回呼んでも壊れない', () => withFake({}, ({ el, step, pending }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(2500); p.finish(); p.finish(); const r = [...finalScene(el, p), ...atLanding(p), pending()]; step(2600); step(9000); const again = atLanding(p); p.destroy(); return [...r, ...again]; }), [true, true, true, true, true, '', 1, true, true, '']],
+    ['finish(): 写真の段階で呼んでも最後の場面', () => withFake({}, ({ el, pending }) => { const p = mountPopout(el, { ground: 'light' }); p.finish(); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 1]],
+    ['動きを減らす設定では最初から最後の場面で、rAF を予約しない', () => withFake({ reduced: true }, ({ el, pending }) => { const p = mountPopout(el, { ground: 'light' }); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 0]],
+    ['演出の途中でタブを裏にすると最後の場面になる', () => withFake({}, ({ el, step, pending, setHidden }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(1000); setHidden(true); document.dispatchEvent(new Event('visibilitychange')); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 0]],
+    ['destroy(): rAF が 0 本、舞台の中が空', () => withFake({}, ({ el, step, pending }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(2500); p.destroy(); p.destroy(); const r = [pending(), el.innerHTML]; step(2600); return [...r, pending()]; }), [0, '', 0]],
+  ];
+
+  const list = document.getElementById('results');
+  let failures = 0;
+  for (const [name, run, expected] of cases) {
+    let actual;
+    try {
+      actual = run();
+    } catch (err) {
+      actual = { error: String(err) };
+    }
+    const pass = JSON.stringify(actual) === JSON.stringify(expected);
+    console.assert(pass, `${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    if (!pass) failures += 1;
+    const li = document.createElement('li');
+    li.className = pass ? 'ok' : 'ng';
+    li.textContent = `${pass ? 'OK' : 'NG'} ${name} → ${JSON.stringify(actual)}`;
+    list.appendChild(li);
+  }
+  const summary = document.getElementById('summary');
+  summary.dataset.failures = String(failures);
+  summary.textContent = failures === 0 ? `全 ${cases.length} 件 OK` : `${failures} 件失敗`;
+</script>
+</body>
+</html>

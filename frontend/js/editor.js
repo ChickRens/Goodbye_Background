@@ -6,9 +6,10 @@ import {
   saveImage,
   getCompletedImage,
   uploadImage,
-} from './api.js?v=1.6.2';
-import { createCanvasController } from './canvas.js?v=1.6.2';
-import { showToast } from './toast.js?v=1.6.2';
+} from './api.js?v=1.9.2';
+import { createCanvasController } from './canvas.js?v=1.9.2';
+import { showToast } from './toast.js?v=1.9.2';
+import { mountKiwi } from './kiwi.js?v=1.9.2';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
@@ -57,6 +58,7 @@ export function initEditor({ store, elements }) {
     redoBtn,
     saveBtn,
     statusEl,
+    kiwiEl,
     emptyHintEl,
     editorSectionEl,
   } = elements;
@@ -69,6 +71,14 @@ export function initEditor({ store, elements }) {
 
   // 処理中の表示文言。空のときは renderStatus が「次にすること」の案内を代わりに出す
   let statusText = '';
+  // setStatus を呼ぶたびに増える番号。遅れて文言を消すタイマーが、新しい表示を消さないために使う
+  let statusSeq = 0;
+  // 読み込み・保存の待ち時間に下のバーで走るキーウィ。画像の上の帯には出さない（オーナー判断 2026-12-13）。
+  // 保存の完了は、成功のトーストのキーウィが跳ねて知らせる（js/toast.js）
+  mountKiwi(kiwiEl, { pose: 'run' });
+  // 「保存しました」を出しておく時間
+  const SAVED_STATUS_MS = 1000;
+  // オーナー判断（2026-12-13）: 編集画面の帯にはキーウィを出さない（待ち時間・保存完了とも。文言だけ）
 
   // 編集中の操作(タップ・元に戻す等)が期限切れで失敗した写真。送り直したときにその旨を伝える
   const expiredDuringEdit = new Set();
@@ -142,7 +152,7 @@ export function initEditor({ store, elements }) {
       session = store.getSession(localId);
     }
 
-    setStatus('画像を読み込み中…');
+    setStatus('画像を読み込み中…', { wait: true });
 
     let url = null;
     let adopted = false;
@@ -327,16 +337,21 @@ export function initEditor({ store, elements }) {
 
     const fileName = session.file ? session.file.name : null;
     store.updateSession(localId, { busy: true, status: 'saving' });
-    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）');
+    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）', { wait: true });
     try {
       const { imageId: completedImageId } = await saveImage(session.sessionId);
       store.updateSession(localId, { touchedAt: Date.now() });
-      setStatus('ダウンロード準備中…');
+      setStatus('ダウンロード準備中…', { wait: true });
       const blob = await getCompletedImage(completedImageId);
 
       // 保存中に別の画像へ切り替えられていても、ファイルはできているのでダウンロードする
       store.updateSession(localId, { status: 'saved' });
-      if (localId === currentLocalId) setStatus('');
+      if (localId === currentLocalId) {
+        setStatus('保存しました');
+        const seq = statusSeq;
+        // 少し出してから帯を消す。その間に別の表示に変わっていたら（別の写真・再保存など）消さない
+        setTimeout(() => { if (seq === statusSeq) setStatus(''); }, SAVED_STATUS_MS);
+      }
       showToast({ type: 'success', message: fileName ? `${fileName} の保存が完了しました` : '保存が完了しました' });
       triggerDownload(blob, fileName);
     } catch (err) {
@@ -385,7 +400,7 @@ export function initEditor({ store, elements }) {
     // 編集中の操作が期限切れで失敗した場合（handleExpired）は、その操作が反映されていないことを必ず伝える
     const lostAction = expiredDuringEdit.delete(localId);
     store.updateSession(localId, { busy: true });
-    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…');
+    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…', { wait: true });
     try {
       const { sessionId, imageId } = await uploadImage(session.file);
       store.updateSession(localId, {
@@ -432,8 +447,11 @@ export function initEditor({ store, elements }) {
     }
   }
 
-  function setStatus(text) {
+  // wait: true の間（読み込み・保存の待ち時間）だけ、下のバーでキーウィを走らせる
+  function setStatus(text, { wait = false } = {}) {
+    statusSeq += 1;
     statusText = text;
+    kiwiEl.hidden = !(wait && text);
     renderStatus();
   }
 
@@ -456,6 +474,7 @@ export function initEditor({ store, elements }) {
     controller.reset();
     statusText = '';
     statusEl.textContent = '';
+    kiwiEl.hidden = true;
     editorSectionEl.hidden = true;
     emptyHintEl.hidden = false;
   }

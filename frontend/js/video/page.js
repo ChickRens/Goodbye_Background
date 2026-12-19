@@ -19,15 +19,15 @@
  * アップロードは手順にせず裏で進め、進み具合は送信に要る「背景色」の手順で初めて出す。
  * ホーム画面で動画が選ばれていれば、起動時に受け取って範囲の選択から始める（js/handoff.js）。
  */
-import { createVideoJob, startVideoJob } from '../api.js?v=1.6.2';
-import { takeVideo } from '../handoff.js?v=1.6.2';
-import { showToast } from '../toast.js?v=1.6.2';
-import { clampRange, captureFrame, formatMs, MAX_CLIP_MS } from './range.js?v=1.6.2';
-import { createFrameSet } from './frame_set.js?v=1.6.2';
-import { formatFrameTime, MAX_FRAMES } from './frames.js?v=1.6.2';
-import { putWithProgress } from './upload.js?v=1.6.2';
-import { toJobTime, trimForUpload } from './trim.js?v=1.6.2';
-import { pollJob } from './job.js?v=1.6.2';
+import { createVideoJob, startVideoJob } from '../api.js?v=1.9.2';
+import { takeVideo } from '../handoff.js?v=1.9.2';
+import { showToast } from '../toast.js?v=1.9.2';
+import { clampRange, captureFrame, formatMs, MAX_CLIP_MS } from './range.js?v=1.9.2';
+import { createFrameSet } from './frame_set.js?v=1.9.2';
+import { formatFrameTime, MAX_FRAMES } from './frames.js?v=1.9.2';
+import { putWithProgress } from './upload.js?v=1.9.2';
+import { toJobTime, trimForUpload } from './trim.js?v=1.9.2';
+import { pollJob } from './job.js?v=1.9.2';
 import {
   apiErrorMessage,
   failureMessage,
@@ -35,8 +35,9 @@ import {
   refundMessage,
   remainingMessage,
   SERVER_RESTARTED_MESSAGE,
-} from './messages.js?v=1.6.2';
-import { trackVisit } from '../visit.js?v=1.6.2';
+} from './messages.js?v=1.9.2';
+import { mountKiwi } from '../kiwi.js?v=1.9.2';
+import { trackVisit } from '../visit.js?v=1.9.2';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
@@ -102,6 +103,9 @@ const el = {
   stepResult: $('step-result'),
   jobStatus: $('job-status'),
   jobProgress: $('job-progress'),
+  jobKiwiEl: $('job-kiwi'),
+  selectKiwiEl: $('select-kiwi'),
+  doneKiwiEl: $('done-kiwi'),
   jobFailure: $('job-failure'),
   jobDone: $('job-done'),
   resultVideo: $('result-video'),
@@ -599,7 +603,10 @@ function beginPolling(phase) {
   el.jobWait.hidden = false;
   el.resultTitle.textContent = '切り抜いています';
   if (phase) showPhase(phase, null);
-  else el.jobStatus.textContent = '送信の結果を確かめています…';
+  else {
+    el.jobStatus.textContent = '送信の結果を確かめています…';
+    showMeterKiwi('queued'); // 1 本目でも 2 本目以降でも、確かめている間は走らせておく
+  }
   if (state.poller) state.poller.stop();
   state.poller = pollJob(state.job.jobId, (job) => {
     if (gen === generation) handleJobUpdate(job);
@@ -617,12 +624,49 @@ function handleNotStarted() {
   updateSendButton();
 }
 
+// 書き出しの結果を出すキーウィ。ページを開いたときに 1 回だけ mount する（画面に出ていない間は kiwi.js が止める）。
+// 書き出しの間はメーターの上でその場で走り、失敗・やり直してくださいでしょんぼりして立ったまま残る。
+// 完成したら隠す（オーナー判断 2026-12-13: 完成後は結果の動画を元の大きさで見せる）
+const meterKiwi = mountKiwi(el.jobKiwiEl, {
+  pose: 'stand',
+  ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+});
+
+// 動画を選ぶ前の選択エリアで立って待つキーウィと、完成の欄で跳ねるキーウィ（隠れている間は kiwi.js が止める）
+mountKiwi(el.selectKiwiEl, { pose: 'stand' });
+const doneKiwi = mountKiwi(el.doneKiwiEl, { pose: 'stand' });
+
+// phase がキーウィを走らせる書き出しの間（queued〜finishing）か
+const EXPORT_PHASES = new Set(['queued', 'downloading', 'tracking', 'finishing']);
+
+// 最後に扱った phase。同じ phase が続けて届いても（done はポーリングで何度も届く）動きをやり直さないために覚える
+let lastKiwiPhase; // undefined = まだ何も扱っていない（resetAll の null とは別。最初の resetAll でも隠す）
+
+/** 結果の上のキーウィを phase に合わせる。書き出しの間は走り、failed・lost はしょんぼり、それ以外（done を含む）は隠す */
+function showMeterKiwi(phase) {
+  if (phase === lastKiwiPhase) return;
+  // 書き出しの途中から完成に変わったときだけ、完成の欄のキーウィを跳ねさせる（開き直して完成済みを見るときは跳ねない）
+  if (phase === 'done' && EXPORT_PHASES.has(lastKiwiPhase)) doneKiwi.setPose('hop');
+  lastKiwiPhase = phase;
+  if (EXPORT_PHASES.has(phase)) {
+    meterKiwi.setPose('run');
+    el.jobKiwiEl.hidden = false;
+  } else if (phase === 'failed' || phase === 'lost') {
+    meterKiwi.setPose('sad');
+    el.jobKiwiEl.hidden = false;
+  } else {
+    meterKiwi.setPose('stand');
+    el.jobKiwiEl.hidden = true;
+  }
+}
+
 function showPhase(phase, progress) {
   // 準備中になった時刻を覚えておき、経過時間を出す（GPU の起動が遅いとき、何分待っているか分かるように）
   if (phase === 'queued') state.queuedSince ??= Date.now();
   else state.queuedSince = null;
   const queuedMs = state.queuedSince === null ? 0 : Date.now() - state.queuedSince;
   el.jobStatus.textContent = phaseMessage(phase, progress, queuedMs);
+  showMeterKiwi(phase);
   // メーター: 処理の割合が分かる間(tracking)は値を出す。分からない間（準備中・ダウンロード・仕上げ）は
   // value を外して、動き続けるメーター（ブラウザ標準の「進行中」表示）にする
   if (phase === 'tracking') {
@@ -673,6 +717,7 @@ function showLost() {
   state.finished = true;
   updateSelectAvailability();
   el.jobWait.hidden = true;
+  showMeterKiwi('lost');
   el.resultTitle.textContent = 'やり直してください';
   el.jobStatus.textContent = '';
   el.jobProgress.hidden = true;
@@ -700,6 +745,7 @@ function resetAll() {
   el.resultVideo.load();
   el.resultVideo.hidden = true;
   el.jobWait.hidden = false;
+  showMeterKiwi(null); // しょんぼり・立ったままのキーウィを消し、次のジョブの書き出しでまた走れるようにする
   // メーターを最初の状態（値なしの動き続ける表示）に戻す（showLost で隠していることがある）
   el.jobProgress.hidden = false;
   el.jobProgress.removeAttribute('value');
