@@ -10,3 +10,23 @@
   /* 跳ねる（hop）と体が viewBox の上へはみ出すので、切り取らない */
   overflow: visible;
 }
+
+/* Rive 版（js/kiwi-rive.js）。置き場は SVG 版と同じ 340:270 の箱にして、まわりの並びを変えない。
+   canvas は跳ねても頭が切れないよう上に余白のある 340:340 で、箱の下にそろえて置く（上へはみ出す） */
+.kiwi.is-rive {
+  position: relative;
+  aspect-ratio: 340 / 270;
+}
+
+.kiwi .kiwi-canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.kiwi .kiwi-canvas.is-flipped {
+  transform: scaleX(-1);
+}

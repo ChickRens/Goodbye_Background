@@ -72,6 +72,7 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
 ```
 
 マスコットのキーウィはフロントの `frontend/js/kiwi.js`（設計は `frontend/README.md`「キーウィ」）。
+キーウィの Rive 版の動きは `rive/kiwi/`（Rive CLI の RML。`rive/kiwi/README.md`）、サイトでの読み込みは `frontend/js/kiwi-rive.js`。
 トップの演出（スマホから飛び出すキーウィ）は `frontend/js/popout.js`。森の絵は `frontend/js/forest.js`。
 例の画像・ファビコンは `scripts/kiwi/` のスクリプトで書き出し、`frontend/assets/` に置いて git で管理する。
 

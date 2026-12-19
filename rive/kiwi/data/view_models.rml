@@ -1,0 +1,16 @@
+<Rive version="1" kind="fragment">
+    <!-- ページ側から動かす値。名前は kiwi.js が使うので変えないこと。
+         mode    … 続く状態: 0 = 立つ, 1 = 走る, 2 = しょんぼり（新しい状態はここに番号を足す）
+         hop     … 1 回だけの喜びジャンプ。終わると mode の状態に戻る
+         shadowColor … 足元の影の色（明るい地 / 暗い地で変える） -->
+    <ViewModel defaultInstanceId="4:9" name="Kiwi" id="4:1">
+        <ViewModelPropertyNumber name="mode" id="4:2"/>
+        <ViewModelPropertyTrigger name="hop" id="4:3"/>
+        <ViewModelPropertyColor name="shadowColor" id="4:4"/>
+        <ViewModelInstance exports="true" name="Default" id="4:9">
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="4:2"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="4:3"/>
+            <ViewModelInstanceColor propertyValue="FFC2DCFF" viewModelPropertyId="4:4"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

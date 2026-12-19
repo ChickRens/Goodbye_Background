@@ -42,6 +42,7 @@ js/
   toast.js     エラー等の通知カード
   home.js      ホーム画面(index.html)の選択エリア（写真 → app.html / 動画 → video.html。handoff.js に保存して移動）と、切り抜きの例の動画
   kiwi.js      キーウィ（マスコット）の絵と走り。ホーム・ロード中・動画の書き出しのメーターで使う（後述「キーウィ」）
+  kiwi-rive.js キーウィの Rive 版（rive/kiwi/ の .riv を vendor/rive/ の実行部で動かす）。kiwi.js の mountKiwi が使う（後述「キーウィ」）
   popout.js    トップの演出（スマホに映った森の写真からキーウィだけが切り抜かれて飛び出す。後述「ホーム画面の見た目」）。時刻 → 段階・跳ぶ道筋・スマホの絵は純粋関数、`mountPopout` だけが DOM を触る
   forest.js    森の絵（`forestSvg`）。演出のスマホの画面と、例の画像の書き出し（scripts/kiwi/render.mjs）が同じ絵を使う
   kiwi_selftest.html  kiwi.js の自己テスト（selftest.html と同じ形。ブラウザで開いて確かめる）
@@ -57,6 +58,7 @@ js/
     messages.js  失敗コード・状態・エラーコード → 日本語の文言
     selftest.html 純粋な関数(clampRange / toNormalized / applyMaskAlpha)の自己テスト。ブラウザで開いて確かめる
 assets/        画像・書体（git で管理。動画はキーウィの例だけ置く: kiwi-example-*.mp4・1 本 2MB まで）
+vendor/rive/   Rive の実行部（@rive-app/canvas-lite の rive.js と rive.wasm。版と入れ方は vendor/rive/README.md）
   fonts/ … 書体 M PLUS Rounded 1c の woff2（500・800 の 2 本）と OFL.txt。作り方は後述「書体」
   info.svg / warning.svg / danger.svg / success.svg / X.svg … トースト用アイコン
   kiwi-example-before.png / kiwi-example-after.webp … ホーム画面の「写真」の切り抜きの例（1200×900）。
@@ -72,10 +74,10 @@ assets/        画像・書体（git で管理。動画はキーウィの例だ�
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
 
-CSS・JS は `css/site.css?v=1.9.2` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
+CSS・JS は `css/site.css?v=1.10.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
 JS どうしの `import` のすべて）。ブラウザが古い CSS/JS を使い続けて、新旧のファイルが混ざった状態で
 表示されるのを防ぐため。**CSS や JS を変更して配信し直すときは、全ファイルの `?v=` を同じ新しい番号に
-置き換えること**（例: `grep -rl "?v=1.9.2" . | xargs sed -i 's/?v=1.9.2/?v=1.9.3/g'`）。
+置き換えること**（例: `grep -rl "?v=1.10.0" . | xargs sed -i 's/?v=1.10.0/?v=1.10.1/g'`）。
 JS の `import` で番号がそろっていないと、同じファイルが別物として2回読み込まれるので必ず全部そろえる。
 
 ## 書体（丸ゴシック）
@@ -616,6 +618,14 @@ UUID v4 を組み立てる。
   `prefers-reduced-motion: reduce` では走らせず、どの姿も立ち姿の静止画で止める（まばたきもしない）
 - 色は `kiwi.js` の中で持つ（`tokens.css` には入れない。ダークモードでも同じ色。地面の影だけ地の色に合わせる）
 - 跳ねるときは頭が枠の外へ出るので、`css/kiwi.css` の `.kiwi svg { overflow: visible }` で切らない
+- **Rive 版**（2026-12-19。オーナーの「アニメーションがまだ弱い。これから種類を増やすので Rive で作りたい」で）。
+  動きはリポジトリ直下の `rive/kiwi/`（RML。中身と状態の足し方は `rive/kiwi/README.md`）。
+  `kiwi.js` の `KIWI_RIV` に .riv の場所を書くと、`mountKiwi` はまず SVG で動かし、Rive の準備ができた所で canvas に差し替える
+  （`js/kiwi-rive.js`。実行部は `vendor/rive/` の `@rive-app/canvas-lite`。最初の 1 匹のときだけ読み、.riv はページで 1 回だけ読む）。
+  読み込みに失敗したら SVG のまま。動きを減らす設定では Rive を読まない。`KIWI_RIV` が `null` の間は今までどおり SVG だけ
+  - 置き場の大きさは SVG と同じ 340:270。canvas は上に余白のある 340:340 で下にそろえて置く（`css/kiwi.css` の `.kiwi.is-rive`）
+  - `setPose` は `stand`→`mode 0`、`run`→`1`、`sad`→`2`、`hop`→`mode 0` にして合図 `hop`。跳ね終わりの立ち姿は .riv の中で戻る
+  - `kiwiSvg`（静止画の書き出し・ホームのスマホの中の絵）は SVG のまま
 
 | 場所 | 出す | 出さない |
 |---|---|---|

@@ -1,6 +1,9 @@
 // キーウィのマスコット: 絵（SVG）と走りの計算（時刻 → 部品の位置）。
 // 絵と計算は純粋関数（kiwiPose / kiwiSvg）。画面で動かす mountKiwi だけが DOM を触る。
 // 色は tokens.css に入れない（ダークモードでも同じ色）。影だけは地の色に合わせて ground で切り替える。
+// KIWI_RIV に .riv の場所を書くと、mountKiwi は Rive 版（rive/kiwi/。kiwi-rive.js）に差し替えて動かす。
+
+import { mountRiveKiwi } from './kiwi-rive.js?v=1.10.0';
 
 // 走りの値。もとはオーナーが走り方ラボで決めたもの（cycle 0.42・bounce 7・squash 1・lean 11・rock 1・headBob 4・tailWag 7）。
 // 2026-12-17 のオーナーの「少しチープ」で、つぶれ・弾み・尾の振りを大きくし、少し速くした
@@ -297,7 +300,7 @@ let mountCount = 0; // 匹ごとに clipPath の id を変えるための通し�
 //   - タブが裏（document.hidden）／画面の外（IntersectionObserver が isIntersecting: false）… 予約しない。戻ると続きから
 // 時刻は rAF のタイムスタンプの差を足し上げる（止まっていた間は進まない）。setPose の時点を t=0 にする。
 // 'hop'（喜びジャンプ）は KIWI_HOP_SECONDS 秒で終わると自分で 'stand' に戻る。'sad'（しょんぼり）は setPose で変えるまで続く。
-export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
+function mountSvgKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = reduced ? 'stand' : pose;
   let t = 0; // 動きの経過秒
@@ -382,6 +385,90 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
       if (observer) observer.disconnect();
       container.innerHTML = '';
       container.classList.remove('kiwi');
+    },
+  };
+}
+
+// ---- Rive 版への差し替え ----
+
+// Rive で作ったキーウィ（rive/kiwi/ を `rive rive/kiwi --publish` で書き出した .riv）の場所。
+// null の間は Rive を使わず、上の SVG のキーウィだけで動かす。.riv を frontend/assets/kiwi.riv に置いたら
+// 'assets/kiwi.riv?v=…' のように書く（無料プランで書き出した .riv は Rive のロゴが入るので置かない。rive/kiwi/README.md）
+export const KIWI_RIV = null;
+
+// container にキーウィを置いて動かす。まず SVG で動かし、KIWI_RIV があれば Rive の準備ができた所で差し替える。
+// Rive の読み込みに失敗したら SVG のまま。動きを減らす設定では Rive を読まない（SVG の立ち姿の静止画のまま）。
+// 返す { setPose, destroy } は SVG 版と同じ。差し替えの前に呼ばれた setPose も Rive 版に引き継ぐ。
+export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
+  const svgKiwi = mountSvgKiwi(container, { pose, facing, ground });
+  if (!KIWI_RIV || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return svgKiwi;
+
+  let cur = pose;
+  let poseAt = performance.now(); // cur にした時刻（跳ね終わったかを見る）
+  let riveKiwi = null;
+  let destroyed = false;
+  let observer = null;
+  let resizeObserver = null;
+  let onVisibility = null;
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'kiwi-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  if (facing === -1) canvas.classList.add('is-flipped');
+
+  // SVG で跳ねている途中に差し替わったら、跳ね終わる時刻を過ぎていれば立ち姿から始める
+  const startPose = () => (cur === 'hop' && performance.now() - poseAt >= KIWI_HOP_SECONDS * 1000 ? 'stand' : cur);
+
+  mountRiveKiwi(canvas, KIWI_RIV, { pose: startPose(), ground }).then((r) => {
+    if (!r) return; // 失敗: SVG のまま
+    if (destroyed) { r.destroy(); return; }
+    svgKiwi.destroy();
+    container.classList.add('kiwi', 'is-rive');
+    container.appendChild(canvas);
+    r.resize();
+    if (startPose() !== cur) r.setPose(cur); // 読み込みの間に姿が変わっていたら合わせる
+    riveKiwi = r;
+
+    // 画面の外・タブが裏の間は描かない
+    let visible = true;
+    const sync = () => r.setVisible(visible && !document.hidden);
+    onVisibility = sync;
+    document.addEventListener('visibilitychange', onVisibility);
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        visible = entries[entries.length - 1].isIntersecting;
+        sync();
+      });
+      observer.observe(container);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => r.resize());
+      resizeObserver.observe(canvas);
+    }
+  });
+
+  return {
+    setPose(next) {
+      if (destroyed) return;
+      if (riveKiwi) {
+        if (next === cur && next !== 'hop') return;
+        riveKiwi.setPose(next);
+      } else {
+        svgKiwi.setPose(next);
+      }
+      cur = next;
+      poseAt = performance.now();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (!riveKiwi) { svgKiwi.destroy(); return; }
+      riveKiwi.destroy();
+      if (observer) observer.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+      if (onVisibility) document.removeEventListener('visibilitychange', onVisibility);
+      container.innerHTML = '';
+      container.classList.remove('kiwi', 'is-rive');
     },
   };
 }
