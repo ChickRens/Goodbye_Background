@@ -15,8 +15,13 @@ use crate::{
         redo::handler::redo, save::handler::save, segment::handler::segment, undo::handler::undo,
         upload::handler::upload,
     },
-    analytics::visit_tracking::visit_recorder::VisitRecorder,
-    api::handler::analytics::track_visit::handler::track_visit,
+    analytics::{
+        experiment_tracking::experiment_recorder::ExperimentRecorder,
+        visit_tracking::visit_recorder::VisitRecorder,
+    },
+    api::handler::analytics::{
+        track_experiment::handler::track_experiment, track_visit::handler::track_visit,
+    },
     api::handler::video_cutout::{
         create_job::handler::create_video_job, get_job::handler::get_video_job,
         preview_mask::handler::preview_video_mask, report_event::handler::report_video_job_event,
@@ -48,9 +53,15 @@ use crate::{
 ///   （それ以外の動画の本文は小さい JSON）
 /// - `track_usage`: 画像の 7 API と、動画の作成・開始の利用ログを記録する
 /// - 動画の取得（ポーリング）・プレビュー・通知は `track_usage` の後に merge するので記録しない
-/// - `/track-visit`（流入元の記録。`visit_routes`）も `track_usage` の後に merge する（`visit_records` に別に記録する）
+/// - `/track-visit`（流入元の記録。`visit_routes`）と `/track-experiment`（A/B テストの記録。`experiment_routes`）も
+///   `track_usage` の後に merge する（`visit_records`・`experiment_events` に別に記録する）
 /// - `fallback_service`: それ以外のパスは `frontend/` ディレクトリを静的配信（相対パス。cwd 依存）
-pub fn route(app: Arc<App>, video: Arc<VideoCutoutApp>, visits: Arc<dyn VisitRecorder>) -> Router {
+pub fn route(
+    app: Arc<App>,
+    video: Arc<VideoCutoutApp>,
+    visits: Arc<dyn VisitRecorder>,
+    experiments: Arc<dyn ExperimentRecorder>,
+) -> Router {
     let (video_tracked, video_untracked) = video_routes(video);
     Router::new()
         .route("/upload", post(upload))
@@ -67,6 +78,7 @@ pub fn route(app: Arc<App>, video: Arc<VideoCutoutApp>, visits: Arc<dyn VisitRec
         .layer(from_fn_with_state(app, track_usage))
         .merge(video_untracked)
         .merge(visit_routes(visits))
+        .merge(experiment_routes(experiments))
         .fallback_service(static_files("frontend"))
 }
 
@@ -117,6 +129,92 @@ pub fn video_routes(video: Arc<VideoCutoutApp>) -> (Router, Router) {
 /// `track_usage` の外に merge するので利用ログには入らない。`App` を使わないのでモデル無しでテストできる。
 pub fn visit_routes(visits: Arc<dyn VisitRecorder>) -> Router {
     Router::new().route("/track-visit", post(track_visit)).with_state(visits)
+}
+
+/// A/B テストの記録のルート（`POST /track-experiment`。本文 `{experiment, variant, event}`、`client-id` ヘッダー必須、常に 204）。
+/// `/track-visit` と同じく `track_usage` の外に merge するので利用ログには入らない。
+pub fn experiment_routes(experiments: Arc<dyn ExperimentRecorder>) -> Router {
+    Router::new().route("/track-experiment", post(track_experiment)).with_state(experiments)
+}
+
+#[cfg(test)]
+mod experiment_routes_test {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    use super::experiment_routes;
+    use crate::analytics::experiment_tracking::{
+        event::ExperimentEvent, experiment_recorder::ExperimentRecorder,
+    };
+
+    #[derive(Default)]
+    struct FakeExperimentRecorder {
+        events: Mutex<Vec<ExperimentEvent>>,
+    }
+
+    impl ExperimentRecorder for FakeExperimentRecorder {
+        fn record(&self, event: ExperimentEvent) {
+            self.events.lock().unwrap().push(event);
+        }
+    }
+
+    async fn post(body: &str, client_id: Option<&str>) -> (StatusCode, Vec<ExperimentEvent>) {
+        let recorder = Arc::new(FakeExperimentRecorder::default());
+        let router = experiment_routes(recorder.clone());
+        let mut request = Request::post("/track-experiment").header("content-type", "application/json");
+        if let Some(id) = client_id {
+            request = request.header("client-id", id);
+        }
+        let response = router
+            .oneshot(request.body(Body::from(body.to_string())).unwrap())
+            .await
+            .unwrap();
+        let events = recorder.events.lock().unwrap().clone();
+        (response.status(), events)
+    }
+
+    const ID: &str = "11111111-2222-4333-8444-555555555555";
+    const EXPOSURE: &str = r#"{"experiment": "try-button", "variant": "b", "event": "exposure"}"#;
+
+    #[tokio::test]
+    async fn records_an_event_with_client_id() {
+        let (status, events) = post(EXPOSURE, Some(ID)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(
+            events,
+            vec![ExperimentEvent::new(Some(Uuid::parse_str(ID).unwrap()), Some("try-button"), Some("b"), Some("exposure")).unwrap()]
+        );
+    }
+
+    #[tokio::test]
+    async fn without_valid_client_id_records_nothing_but_still_204() {
+        for client_id in [None, Some("not-a-uuid")] {
+            let (status, events) = post(EXPOSURE, client_id).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert!(events.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn broken_or_unknown_body_records_nothing_but_still_204() {
+        for body in [
+            r#"{"experiment": "try-button", "variant": "c", "event": "exposure"}"#,
+            r#"{"experiment": "try-button", "variant": "a", "event": "click"}"#,
+            r#"{"variant": "a", "event": "exposure"}"#,
+            "not json",
+            "",
+        ] {
+            let (status, events) = post(body, Some(ID)).await;
+            assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+            assert!(events.is_empty(), "{body}");
+        }
+    }
 }
 
 #[cfg(test)]
