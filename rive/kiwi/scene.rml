@@ -323,16 +323,16 @@
                 </Node>
             </Node>
 
-            <!-- 土ぼこり（走るときだけ見える） -->
+            <!-- 土ぼこり（走るときと着地で見える）。白い地でも見えるよう、元の SVG より少し濃い砂色で大きめ -->
             <Node x="122" y="247" opacity="0" name="PuffA" id="1:60">
-                <Shape name="P1"><Ellipse width="10" height="10" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
-                <Shape x="-10" y="-4" name="P2"><Ellipse width="8" height="8" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
-                <Shape x="-4" y="-9" name="P3"><Ellipse width="7" height="7" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
+                <Shape name="P1"><Ellipse width="13" height="13" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
+                <Shape x="-12" y="-5" name="P2"><Ellipse width="10" height="10" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
+                <Shape x="-5" y="-11" name="P3"><Ellipse width="9" height="9" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
             </Node>
             <Node x="78" y="247" opacity="0" name="PuffB" id="1:61">
-                <Shape name="P1"><Ellipse width="10" height="10" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
-                <Shape x="-10" y="-4" name="P2"><Ellipse width="8" height="8" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
-                <Shape x="-4" y="-9" name="P3"><Ellipse width="7" height="7" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFEBC2" name="Dust"/></Fill></Shape>
+                <Shape name="P1"><Ellipse width="13" height="13" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
+                <Shape x="-12" y="-5" name="P2"><Ellipse width="10" height="10" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
+                <Shape x="-5" y="-11" name="P3"><Ellipse width="9" height="9" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFF5DAA3" name="Dust"/></Fill></Shape>
             </Node>
 
             <!-- 足元の影。色は地の色に合わせてページ側から変える（shadowColor） -->
@@ -387,11 +387,15 @@
             </KeyedObject>
             <KeyedObject objectId="1:11">
                 <KeyedProperty property="x"><KeyFrameDouble value="108.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="240.6" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
             <KeyedObject objectId="1:10">
                 <KeyedProperty property="x"><KeyFrameDouble value="164.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="250.9" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
@@ -473,47 +477,69 @@
                     <KeyFrameDouble value="0.08" frame="24"/>
                 </KeyedProperty>
             </KeyedObject>
-            <!-- 奥の足: 0〜12 で後ろから前へ空中を運び、12〜24 で地面を後ろへ蹴る -->
+            <!-- 足（2026-12-19 に大きくした）: 歩幅 80。走る間は足を 1.18 倍にして読みやすくする。
+                 空中（12 フレーム）: 蹴り出した足を後ろへ跳ね上げ（つま先が下）→ 体の下を通して前へ（つま先が上）→ 前へ伸ばして着地。
+                 上げる高さは体の下端まで（それより上げると奥の足が体に隠れて見えなくなる）。
+                 地面の上（12 フレーム）: 体の速さで等速に後ろへ流す（滑って見えないように） -->
+            <!-- 奥の足: 0〜12 が空中、12〜24 が地面 -->
             <KeyedObject objectId="1:11">
                 <KeyedProperty property="x">
-                    <KeyFrameDouble value="92" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="152" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="92" frame="24"/>
+                    <KeyFrameDouble value="82" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="74" frame="3" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="124" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="166" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="162" frame="12" interpolationType="linear"/>
+                    <KeyFrameDouble value="82" frame="24"/>
                 </KeyedProperty>
                 <KeyedProperty property="y">
-                    <KeyFrameDouble value="250" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="220" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="250" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="234" frame="3" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="230" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="242" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="250" frame="12" interpolationType="linear"/>
                     <KeyFrameDouble value="250" frame="24"/>
                 </KeyedProperty>
                 <KeyedProperty property="rotation">
-                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="-0.4" frame="3" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="0.4" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.25" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="3" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.55" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.3" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0" frame="12" interpolationType="linear"/>
-                    <KeyFrameDouble value="0" frame="24"/>
+                    <KeyFrameDouble value="0" frame="20" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.25" frame="24"/>
                 </KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.18" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.18" frame="0"/></KeyedProperty>
             </KeyedObject>
-            <!-- 手前の足: 奥の足の半周遅れ -->
+            <!-- 手前の足: 奥の足の半周遅れ（0〜12 が地面、12〜24 が空中） -->
             <KeyedObject objectId="1:10">
                 <KeyedProperty property="x">
-                    <KeyFrameDouble value="196" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="136" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="196" frame="24"/>
+                    <KeyFrameDouble value="206" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="126" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="118" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="168" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="210" frame="22" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="206" frame="24"/>
                 </KeyedProperty>
                 <KeyedProperty property="y">
                     <KeyFrameDouble value="250" frame="0" interpolationType="linear"/>
-                    <KeyFrameDouble value="250" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="220" frame="18" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="250" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="234" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="230" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="242" frame="22" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="250" frame="24"/>
                 </KeyedProperty>
                 <KeyedProperty property="rotation">
                     <KeyFrameDouble value="0" frame="0" interpolationType="linear"/>
-                    <KeyFrameDouble value="0" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="-0.4" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="0.4" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.25" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.55" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.3" frame="22" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0" frame="24"/>
                 </KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.18" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.18" frame="0"/></KeyedProperty>
             </KeyedObject>
             <KeyedObject objectId="1:70">
                 <KeyedProperty property="scaleX">
@@ -586,13 +612,13 @@
             <KeyedObject objectId="1:34"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
         </LinearAnimation>
 
-        <!-- 喜びジャンプ: 1.0 秒で 2 回。深くかがんで（ため）伸びて跳び、上りは反り・下りは前のめり、
+        <!-- 喜びジャンプ: 1.0 秒で 2 回。かがんで（ため。つぶしすぎると押しつぶされて見えるので 87% まで）伸びて跳び、上りは反り・下りは前のめり、
              頭と尾は遅れてついてくる。いちばん高い所で目が「＞」になる。着地はつぶれてから少し伸びすぎて戻る -->
         <LinearAnimation duration="60" name="Hop" id="2:3">
             <KeyedObject objectId="1:20">
                 <KeyedProperty property="y">
                     <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="6" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="3" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-8" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.5" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-62" frame="18" interpolationType="cubic"><CubicEaseInterpolator x1="0.5" y1="0" x2="1" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0" frame="30" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
@@ -607,11 +633,11 @@
             <KeyedObject objectId="1:21">
                 <KeyedProperty property="scaleY">
                     <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="0.8" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.87" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1.18" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1.07" frame="27" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="0.78" frame="30" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.84" frame="30" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1.12" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1" frame="42" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1.05" frame="49" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
@@ -621,11 +647,11 @@
                 </KeyedProperty>
                 <KeyedProperty property="scaleX">
                     <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="1.14" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.09" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.88" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.96" frame="27" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="1.16" frame="30" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.12" frame="30" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.92" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="1" frame="42" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.97" frame="49" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
@@ -635,7 +661,7 @@
                 </KeyedProperty>
                 <KeyedProperty property="rotation">
                     <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="0.12" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.07" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-0.18" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.14" frame="28" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="0.06" frame="33" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
@@ -652,7 +678,7 @@
             <KeyedObject objectId="1:30">
                 <KeyedProperty property="y">
                     <KeyFrameDouble value="-85.2" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
-                    <KeyFrameDouble value="-78" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-81.5" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-91" frame="18" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-88" frame="27" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
                     <KeyFrameDouble value="-78.5" frame="32" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
@@ -683,6 +709,8 @@
             </KeyedObject>
             <!-- 足: 体と同じ高さで上がり、空中では体へ引き寄せる（14px）。体と同じ緩急で動かす -->
             <KeyedObject objectId="1:11">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y">
                     <KeyFrameDouble value="240.6" frame="0" interpolationType="linear"/>
                     <KeyFrameDouble value="240.6" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
@@ -714,6 +742,8 @@
                 </KeyedProperty>
             </KeyedObject>
             <KeyedObject objectId="1:10">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y">
                     <KeyFrameDouble value="250.9" frame="0" interpolationType="linear"/>
                     <KeyFrameDouble value="250.9" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="1" y2="1"/></KeyFrameDouble>
@@ -891,11 +921,15 @@
             </KeyedObject>
             <KeyedObject objectId="1:11">
                 <KeyedProperty property="x"><KeyFrameDouble value="108.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="240.6" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
             <KeyedObject objectId="1:10">
                 <KeyedProperty property="x"><KeyFrameDouble value="164.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="250.9" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
@@ -936,11 +970,15 @@
             </KeyedObject>
             <KeyedObject objectId="1:11">
                 <KeyedProperty property="x"><KeyFrameDouble value="108.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="240.6" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
             <KeyedObject objectId="1:10">
                 <KeyedProperty property="x"><KeyFrameDouble value="164.4" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
                 <KeyedProperty property="y"><KeyFrameDouble value="250.9" frame="0"/></KeyedProperty>
                 <KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
             </KeyedObject>
