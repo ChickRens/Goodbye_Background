@@ -16,8 +16,8 @@
  *   own_upload … 自分の写真のアップロードが成功した（A も B も、1 枚ごと。js/strip.js）
  * テストを終えたら ENABLED を false にし、勝った側の見た目をそのまま残す（docs/ab-tests.md「終わり方」）。
  */
-import { getClientId } from './client-id.js?v=1.10.0';
-import { postExperimentEvent } from './api.js?v=1.10.0';
+import { getClientId } from './client-id.js?v=1.12.0';
+import { postExperimentEvent } from './api.js?v=1.12.0';
 
 export const TRY_BUTTON = {
   name: 'try-button',
