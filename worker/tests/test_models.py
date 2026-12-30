@@ -42,3 +42,27 @@ def test_mask_decoder_is_pinned_to_the_validated_file():
     # Rust の segmenter_sam2.rs の MASK_DECODER_SHA256 と同じ値（仕様 2026-11-16 §2.1）
     assert MASK_DECODER_FILE == "mask_decoder_with_mask_v1.onnx"
     assert MASK_DECODER_SHA256 == "ba8862fdba8cb0027f7314bfb649fe18c16852a792ad6ca0dc76818aacac6ba6"
+
+
+def _identity_fp16(path):
+    """fp16 の入力をそのまま返す ONNX グラフを書く。"""
+    import onnx
+    from onnx import TensorProto, helper
+
+    io = [helper.make_tensor_value_info(n, TensorProto.FLOAT16, [2, 3]) for n in ("x", "y")]
+    graph = helper.make_graph([helper.make_node("Identity", ["x"], ["y"])], "g", io[:1], io[1:])
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8), path)
+
+
+def test_graph_keeps_fp16_outputs_and_reports_the_input_type(tmp_path):
+    """fp16 → fp32 → fp16 と往復させない（1 フレームに数十 ms かかっていた）。値は次のグラフの入力の型に直すときに 1 回だけ変える。"""
+    import numpy as np
+
+    from cutout.models import OnnxGraph
+
+    _identity_fp16(tmp_path / "g.onnx")
+    g = OnnxGraph(tmp_path / "g.onnx", "cpu")
+    assert g.input_dtype("x") == np.float16
+    x = np.array([[0.1, -1024, 6e-8], [1, 2, 3]], np.float32)
+    y = g.run(x=x)["y"]
+    assert y.dtype == np.float16 and np.array_equal(y, x.astype(np.float16))

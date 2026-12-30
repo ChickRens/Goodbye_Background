@@ -50,11 +50,55 @@ class FrameResult:
     object_present: bool  # object_score_logits > 0
 
 
-def to_pixel_values(frame_rgb: np.ndarray, mean, std, size: int = DEFAULT_IMAGE_SIZE) -> np.ndarray:
-    """RGB フレームを size x size に縮め、正規化して [1,3,size,size] にする。"""
+@dataclass(frozen=True)
+class EncodedFrame:
+    """画像エンコーダを通した 1 フレーム。前後のフレームに依存しないので、追跡より先に作っておける。"""
+
+    feats0: np.ndarray
+    feats1: np.ndarray
+    feats2: np.ndarray
+    feats2_no_mem: np.ndarray
+    feats2_tokens: np.ndarray  # feats2 と位置埋め込みを memory_attention の入力の形にしたもの
+    pos_tokens: np.ndarray
+
+
+def input_dtype(graph: Graph, name: str) -> type:
+    """グラフの入力の dtype。偽物のグラフ（テスト）は float32 とみなす。"""
+    f = getattr(graph, "input_dtype", None)
+    return np.float32 if f is None else f(name)
+
+
+def encode_frame(sessions: Sam2Sessions, frame_rgb: np.ndarray, mean, std, size: int) -> EncodedFrame:
+    """画像エンコーダを通し、後のグラフの入力の型と形に直しておく（直すのもここで済ませ、追跡を待たせない）。"""
+    graph = sessions.vision_encoder
+    enc = graph.run(pixel_values=to_pixel_values(frame_rgb, mean, std, size, input_dtype(graph, "pixel_values")))
+    decoder = sessions.mask_decoder
+    return EncodedFrame(
+        feats0=enc["feats0"].astype(input_dtype(decoder, "feats0"), copy=False),
+        feats1=enc["feats1"].astype(input_dtype(decoder, "feats1"), copy=False),
+        feats2=enc["feats2"],
+        feats2_no_mem=enc["feats2_no_mem"],
+        feats2_tokens=chw_to_tokens(enc["feats2"]),
+        pos_tokens=chw_to_tokens(enc["vision_pos_embed"]),
+    )
+
+
+def to_pixel_values(
+    frame_rgb: np.ndarray, mean, std, size: int = DEFAULT_IMAGE_SIZE, dtype: type = np.float32
+) -> np.ndarray:
+    """RGB フレームを size x size に縮め、(x / 255 - mean) / std で正規化して [1,3,size,size] の dtype にする。
+
+    入力は 8bit で値が 256 通りしかないので、式の結果を表にして引く。1 画素ずつ計算するのと 1 ビットも違わない
+    （1024 で 1 フレーム約 35ms → 約 3ms。テストで固定）。
+    """
     x = cv2.resize(frame_rgb, (size, size), interpolation=cv2.INTER_LINEAR)
-    x = (x.astype(np.float32) / 255.0 - np.array(mean, np.float32)) / np.array(std, np.float32)
-    return x.transpose(2, 0, 1)[None]
+    levels = np.arange(256, dtype=np.uint8).astype(np.float32)[:, None]
+    table = ((levels / 255.0 - np.array(mean, np.float32)) / np.array(std, np.float32)).astype(dtype)
+    as_int = {2: np.int16, 4: np.int32}[table.itemsize]  # cv2.LUT は値を写すだけなので、同じ幅の整数として渡す
+    out = np.empty((1, 3, size, size), dtype)
+    for c, channel in enumerate(cv2.split(x)):
+        cv2.LUT(channel, np.ascontiguousarray(table[:, c]).view(as_int), dst=out[0, c].view(as_int))
+    return out
 
 
 def chw_to_tokens(feats: np.ndarray) -> np.ndarray:
@@ -86,19 +130,24 @@ class Sam2VideoTracker:
         self, frame_rgb: np.ndarray, points: list[NormalizedPoint] | None
     ) -> FrameResult:
         """1 フレーム処理する。1 枚目だけ points を渡し、2 枚目以降は None。"""
+        return self.track(self.encode(frame_rgb), points)
+
+    def encode(self, frame_rgb: np.ndarray) -> EncodedFrame:
+        """画像エンコーダだけを通す。状態を変えないので、前のフレームの track と同時に別のスレッドで呼んでよい。"""
+        return encode_frame(self._s, frame_rgb, self._mean, self._std, self._size)
+
+    def track(self, enc: EncodedFrame, points: list[NormalizedPoint] | None) -> FrameResult:
+        """encode の結果をフレームの順に渡す。points は process と同じ。"""
         t = self._t
         first = t == 0
         if first and not points:
             raise ValueError("1 枚目にはクリック点が必要")
         if not first and points is not None:
             raise ValueError("2 枚目以降は points を渡さない")
-        enc = self._s.vision_encoder.run(
-            pixel_values=to_pixel_values(frame_rgb, self._mean, self._std, self._size)
-        )
         if first:
             # 点は 1 点ずつ前回のマスクを渡して積み上げる（cutout.prompt_decode）
             dec = decode_points(
-                self._s.mask_decoder, enc["feats0"], enc["feats1"], enc["feats2_no_mem"], points, self._size
+                self._s.mask_decoder, enc.feats0, enc.feats1, enc.feats2_no_mem, points, self._size
             )
         else:
             mem, pos = assemble_memory(t, self._cond, self._recent, self._tpos)
@@ -107,15 +156,15 @@ class Sam2VideoTracker:
             mem = np.concatenate([mem, pointer_tokens(ptrs)])
             pos = np.concatenate([pos, pointer_pos_tokens(ppos)])
             feats_cond = self._s.memory_attention.run(
-                current_vision_features=chw_to_tokens(enc["feats2"]),
-                current_vision_position_embeddings=chw_to_tokens(enc["vision_pos_embed"]),
+                current_vision_features=enc.feats2_tokens,
+                current_vision_position_embeddings=enc.pos_tokens,
                 memory=mem[:, None, :],
                 memory_pos=pos[:, None, :],
             )["conditioned_feats"]
-            dec = decode_tracking(self._s.mask_decoder, enc["feats0"], enc["feats1"], feats_cond)
+            dec = decode_tracking(self._s.mask_decoder, enc.feats0, enc.feats1, feats_cond)
         score = float(np.asarray(dec["object_score_logits"]).reshape(-1)[0])
         me = self._s.memory_encoder.run(
-            feats2=enc["feats2"],
+            feats2=enc.feats2,
             high_res_mask=dec["high_res_mask"],
             object_score_logits=[[score]],
             binarize=1 if first else 0,

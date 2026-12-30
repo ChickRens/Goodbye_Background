@@ -81,7 +81,11 @@ def load_constants(model_dir: Path) -> dict:
 
 
 class OnnxGraph:
-    """1 つの ONNX グラフ。入力の dtype をモデルに合わせ、fp16 出力は float32 にして返す。"""
+    """1 つの ONNX グラフ。入力の dtype はモデルに合わせ、出力はモデルの dtype のまま（fp16 なら fp16）返す。
+
+    以前は fp16 の出力を必ず float32 にしていたが、ほとんどは次のグラフの入力で fp16 に戻るだけだった。
+    fp16 → float32 は誤差なしなので、使う所で必要なときだけ直しても結果は同じ。
+    """
 
     def __init__(
         self,
@@ -104,6 +108,9 @@ class OnnxGraph:
         self._inputs = {i.name: i for i in self._s.get_inputs()}
         self._out_names = [o.name for o in self._s.get_outputs()]
 
+    def input_dtype(self, name: str) -> type:
+        return _NP_TYPES[self._inputs[name].type]
+
     def run(self, **feeds) -> dict:
         fixed = {}
         for k, v in feeds.items():
@@ -112,8 +119,7 @@ class OnnxGraph:
             if all(isinstance(d, int) for d in meta.shape) and int(np.prod(meta.shape)) == arr.size:
                 arr = arr.reshape(meta.shape)  # 例: binarize のスカラー形状
             fixed[k] = arr
-        out = self._s.run(self._out_names, fixed)
-        return {n: (o.astype(np.float32) if o.dtype == np.float16 else o) for n, o in zip(self._out_names, out)}
+        return dict(zip(self._out_names, self._s.run(self._out_names, fixed)))
 
 
 def verify_sha256(path: Path, expected: str) -> None:

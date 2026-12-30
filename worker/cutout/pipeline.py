@@ -1,7 +1,8 @@
 """ジョブ全体の処理: ダウンロード → デコード → 推論 → 合成 → エンコード → アップロード → 通知。
 
-フレームは 1 枚ずつ流し、全フレームをメモリに溜めない。run_job は例外を外に出さず、
-最後に必ず final 通知を 1 回送り、作業ディレクトリを消す。
+フレームは 1 枚ずつ流し、全フレームをメモリに溜めない（工程の間に置くのは AHEAD 枚まで）。
+読み込み・画像エンコード・追跡・合成・書き出しは別々のスレッドで重ねて進める（rendered_frames）。
+run_job は例外を外に出さず、最後に必ず final 通知を 1 回送り、作業ディレクトリを消す。
 """
 
 from __future__ import annotations
@@ -9,9 +10,11 @@ from __future__ import annotations
 import logging
 import math
 import shutil
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -34,6 +37,7 @@ from cutout.postprocess import keep_largest_region
 # いちばん大きい塊だけを残す後処理（cutout/postprocess.py）を本番でかけるか（2026-11-11 に有効化。オーナー判断）。
 # プレビュー（Rust）は常にかけるので、False にするならプレビューも外す
 REMOVE_DETACHED_BLOBS = True
+from cutout.stages import InBackground
 from cutout.tracker import FrameResult
 from cutout.video_io import (
     MAX_FRAMES,
@@ -48,6 +52,7 @@ from cutout.video_io import (
 logger = logging.getLogger(__name__)
 
 CONTENT_TYPE = "video/mp4"
+AHEAD = 2  # 工程の間に先に作っておくフレームの数。1 枚の遅れを隠せれば足りる（増やすとメモリだけ増える）
 
 
 class Transfer(Protocol):
@@ -69,9 +74,15 @@ class _Failure(Exception):
 
 
 class Tracker(Protocol):
-    """1 フレームずつ処理するトラッカー（本番は tracker_variants.VariantTracker）。points は点を打ったフレームだけ渡す。"""
+    """1 フレームを 2 工程で処理するトラッカー（本番は tracker_variants.VariantTracker）。
 
-    def process(self, frame_rgb: np.ndarray, points: list[NormalizedPoint] | None) -> FrameResult: ...
+    encode は前後のフレームに依存しない（追跡中のフレームより先に、別のスレッドで呼ぶ）。
+    track はフレームの順に呼ぶ。points は点を打ったフレームだけ渡す。
+    """
+
+    def encode(self, frame_rgb: np.ndarray) -> Any: ...
+
+    def track(self, encoded: Any, points: list[NormalizedPoint] | None) -> FrameResult: ...
 
 
 def prompt_frames(
@@ -95,6 +106,82 @@ def prompt_frames(
             logger.info("点の指定が同じフレーム %s になったので後のものを使う (time_ms=%s)", k, p.time_ms)
         out[k] = p.points
     return out
+
+
+@contextmanager
+def rendered_frames(
+    reader: Iterable[np.ndarray],
+    tracker: Tracker,
+    prompts: dict[int, list[NormalizedPoint]],
+    background_rgb: tuple[int, int, int],
+    logo: LogoBadge | None,
+    times_ms: dict[str, list[float]] | None = None,
+) -> Iterator[Iterator[tuple[np.ndarray, bool]]]:
+    """(合成したフレーム, 被写体がいたか) を順に返すイテレータを用意する。工程ごとに 1 スレッドで重ねて進める。
+
+    出力と失敗のしかたは、1 フレームずつ全工程を通したときと同じ（cutout.stages）。logo=None ならロゴなし。
+    times_ms を渡すと工程ごとの 1 フレームの時間（ミリ秒）を足していく（計測用。worker/measure/measure_app.py）。
+    """
+
+    def timed(stage: str, f: Callable, *args):
+        t = time.perf_counter()
+        result = f(*args)
+        if times_ms is not None:
+            times_ms.setdefault(stage, []).append((time.perf_counter() - t) * 1000)
+        return result
+
+    def read():
+        it = iter(reader)
+        first = True
+        while True:
+            try:
+                frame = timed("decode", next, it)
+            except StopIteration:
+                return
+            except FfmpegError:
+                if first:
+                    raise _Failure("unsupported_video") from None  # 入力が読めない
+                raise
+            first = False
+            yield frame
+
+    def encode(frames):
+        for frame in frames:
+            yield frame, timed("encode", tracker.encode, frame)
+
+    def track(encoded_frames):
+        for i, (frame, encoded) in enumerate(encoded_frames):
+            result = timed("track", tracker.track, encoded, prompts.get(i))
+            if i == 0 and not result.object_present:
+                raise _Failure("subject_not_found")
+            yield frame, result
+
+    def compose(tracked_frames):
+        for frame, result in tracked_frames:
+            yield timed("composite", _compose, frame, result, background_rgb, logo), result.object_present
+
+    # 内側（後ろの工程）から順に閉じる
+    with (
+        InBackground("read", read(), AHEAD) as frames,
+        InBackground("encode", encode(frames), AHEAD) as encoded,
+        InBackground("track", track(encoded), AHEAD) as tracked,
+        InBackground("compose", compose(tracked), AHEAD) as composed,
+    ):
+        yield composed
+
+
+def _compose(
+    frame: np.ndarray, result: FrameResult, background_rgb: tuple[int, int, int], logo: LogoBadge | None
+) -> np.ndarray:
+    alpha = None
+    if result.object_present:
+        height, width = frame.shape[:2]
+        # 縁を縮めて滑らかにし、いちばん大きい塊（体）以外を消す。プレビューも同じ処理なので全部のフレームにかける
+        alpha = shrink_edge(alpha_from_logits(result.high_res_logits, width, height))
+        if REMOVE_DETACHED_BLOBS:
+            alpha = keep_largest_region(alpha)
+    composed = composite(frame, alpha, background_rgb)
+    return composed if logo is None else logo.apply(composed)
 
 
 def run_job(
@@ -151,35 +238,15 @@ def _process(req, transfer, notifier, make_tracker, logo, workdir) -> dict:
     prompts = prompt_frames(req.prompts, start_ms, fps, total)
 
     frames = lost = 0
-    with FrameReader(src, start_ms, end_ms, width, height, fps, info.is_hdr) as reader, Mp4Writer(
-        out, width, height, fps, src if info.has_audio else None, start_ms, end_ms
-    ) as writer:
-        while True:
-            try:
-                frame = next(reader)
-            except StopIteration:
-                break
-            except FfmpegError:
-                if frames == 0:
-                    raise _Failure("unsupported_video")  # 入力が読めない
-                raise
-            points = prompts.get(frames)
-            result = tracker.process(frame, points)
-            if result.object_present:
-                # 縁を縮めて滑らかにし、いちばん大きい塊（体）以外を消す。プレビューも同じ処理なので全部のフレームにかける
-                alpha = shrink_edge(alpha_from_logits(result.high_res_logits, width, height))
-                if REMOVE_DETACHED_BLOBS:
-                    alpha = keep_largest_region(alpha)
-                composed = composite(frame, alpha, req.background_rgb)
-            else:
-                if frames == 0:
-                    raise _Failure("subject_not_found")
-                lost += 1
-                composed = composite(frame, None, req.background_rgb)
-            if req.watermark:
-                composed = logo.apply(composed)
+    with (
+        FrameReader(src, start_ms, end_ms, width, height, fps, info.is_hdr) as reader,
+        Mp4Writer(out, width, height, fps, src if info.has_audio else None, start_ms, end_ms) as writer,
+        rendered_frames(reader, tracker, prompts, req.background_rgb, logo if req.watermark else None) as rendered,
+    ):
+        for composed, object_present in rendered:
             writer.write(composed)
             frames += 1
+            lost += not object_present
             notifier.progress(event_tracking(req.job_id, min(1.0, frames / total)))
         if frames == 0:
             raise _Failure("range_out_of_bounds")
