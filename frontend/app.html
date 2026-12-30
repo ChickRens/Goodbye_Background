@@ -94,6 +94,11 @@
         <span class="spacer"></span>
         <!-- 読み込み・保存の待ち時間に走るキーウィ（飾り）。画像の上には重ねない（オーナー判断 2026-12-13）ので、下のバーに置く -->
         <span id="edit-kiwi" class="edit-kiwi kiwi" aria-hidden="true" hidden></span>
+        <!-- 保存する画像の背景。透明 = 透過 WebP、白 = 白く塗った JPEG（js/editor.js の runSave が読む） -->
+        <div id="save-bg" class="save-bg" role="radiogroup" aria-label="保存する画像の背景">
+          <label class="save-bg-option"><input type="radio" name="save-background" value="transparent" checked /><span class="save-bg-swatch is-transparent" aria-hidden="true"></span>透明</label>
+          <label class="save-bg-option"><input type="radio" name="save-background" value="white" /><span class="save-bg-swatch is-white" aria-hidden="true"></span>白</label>
+        </div>
         <button id="save-btn" type="button" class="primary-btn">保存</button>
       </div>
     </div>

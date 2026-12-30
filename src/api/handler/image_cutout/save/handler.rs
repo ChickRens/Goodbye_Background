@@ -1,4 +1,4 @@
-//! `POST /save` ハンドラ。高品質推論 + 保存用 WebP 生成を行い、その image_id を返す。
+//! `POST /save` ハンドラ。高品質推論 + 保存用の画像の生成（透明 = WebP / 白 = JPEG）を行い、その image_id を返す。
 //! クライアントは続けて `/get-completed` でバイナリを取得する。
 
 use std::sync::Arc;
@@ -23,7 +23,7 @@ pub async fn save(
     let session_id =
         SessionId::from_str(&session_id).map_err(|err| PresentationError::from(err))?;
 
-    let input = SaveInput::new(session_id);
+    let input = SaveInput::new(session_id, request.background);
 
     // SAM2 推論・画像処理は CPU を長時間使うので、tokio のワーカーを塞がないよう
     // blocking スレッドで実行する。`??` の1つ目は JoinError（panic 等）、2つ目はユースケースのエラー。

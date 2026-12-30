@@ -58,7 +58,7 @@ mod completed_image_repository_test {
     use crate::{
         image_cutout::image::{
             completed::{
-                completed_image::CompletedImage,
+                completed_image::{CompletedImage, CompletedImageFormat},
                 storage::{
                     error::CompletedImageStorageError, storage::CompletedImageRepository,
                     storage_impl::CompletedRepositoryInMemory,
@@ -80,7 +80,7 @@ mod completed_image_repository_test {
             ImageId::new(),
             size,
         );
-        CompletedImage::new(image)
+        CompletedImage::new(image, CompletedImageFormat::WebP)
     }
 
     #[test]

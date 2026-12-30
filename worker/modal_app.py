@@ -108,13 +108,16 @@ class Worker:
 
         from cutout.accept import job_workdir
         from cutout.contract import WorkerJobRequest
-        from cutout.notifier import Notifier, httpx_post
+        from cutout.notifier import BackgroundNotifier, Notifier, httpx_post
         from cutout.pipeline import run_job
         from cutout.tracker_variants import PRODUCTION_POLICY, VariantTracker
 
         req = WorkerJobRequest.from_json(body)
         # 時計は UNIX 秒（署名のタイムスタンプに使う。time.monotonic ではない）
-        notifier = Notifier(req.callback_url, self.secret, post=httpx_post, clock=time.time, sleep=time.sleep)
+        # 進捗は裏で送る（サーバーの返事を待つ間、動画の処理を止めない）
+        notifier = BackgroundNotifier(
+            Notifier(req.callback_url, self.secret, post=httpx_post, clock=time.time, sleep=time.sleep)
+        )
         run_job(
             req,
             self.transfer,

@@ -17,7 +17,8 @@ use webp::{Encoder, WebPConfig};
 
 use crate::image_cutout::image::{
     completed::{
-        completed_image::CompletedImage, generator::generator_impl::CompletedImageGenerator,
+        completed_image::{CompletedImage, CompletedImageFormat},
+        generator::generator_impl::CompletedImageGenerator,
     },
     image::{image::Image, raw_data::ImageData},
 };
@@ -43,11 +44,14 @@ impl CompletedImageGenerator for WebPCompletedImageGenerator {
             .encode_advanced(&config)
             .expect("WebP encode failed")
             .to_vec();
-        CompletedImage::new(Image::new(
-            ImageData::new(webp),
-            *image.image_id(),
-            image.image_size().clone(),
-        ))
+        CompletedImage::new(
+            Image::new(
+                ImageData::new(webp),
+                *image.image_id(),
+                image.image_size().clone(),
+            ),
+            CompletedImageFormat::WebP,
+        )
     }
 }
 
@@ -61,7 +65,10 @@ impl WebPCompletedImageGenerator {
 mod completed_image_generator_test {
     use super::WebPCompletedImageGenerator;
     use crate::image_cutout::image::{
-        completed::generator::generator_impl::CompletedImageGenerator,
+        completed::{
+            completed_image::CompletedImageFormat,
+            generator::generator_impl::CompletedImageGenerator,
+        },
         image::{id::ImageId, image::Image, raw_data::ImageData, size::ImageSize},
     };
 
@@ -83,5 +90,29 @@ mod completed_image_generator_test {
         assert_eq!(&bytes[8..12], b"WEBP");
         assert_eq!(encoded.image_id(), original.image_id());
         assert_eq!(encoded.image_size(), original.image_size());
+    }
+
+    // 透明の保存は、元の大きさのまま、透けている所・残した所のアルファを変えないこと。
+    #[test]
+    fn webp_keeps_size_and_alpha() {
+        let (width, height) = (24usize, 10usize);
+        let alpha_at = |x: usize| if x < 12 { 0 } else { 255 };
+        let rgba: Vec<u8> = (0..width * height)
+            .flat_map(|i| [30, 60, 90, alpha_at(i % width)])
+            .collect();
+        let size = ImageSize::new(height as u16, width as u16).unwrap();
+        let original = Image::new(ImageData::new(rgba), ImageId::new(), size);
+
+        let completed = WebPCompletedImageGenerator::new().generate(&original);
+
+        assert_eq!(completed.format(), CompletedImageFormat::WebP);
+        let image = completed.into_image();
+        let decoded = webp::Decoder::new(image.image_data().image())
+            .decode()
+            .unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (24, 10));
+        for (i, pixel) in decoded.chunks_exact(4).enumerate() {
+            assert_eq!(pixel[3], alpha_at(i % width), "x={}", i % width);
+        }
     }
 }

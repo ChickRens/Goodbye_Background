@@ -1,18 +1,22 @@
-//! 完成画像取得の出力（WebP バイト列 + サイズ）。
+//! 完成画像取得の出力（エンコード済みのバイト列 + 形式）。
 
-use crate::image_cutout::image::image::size::ImageSize;
+use crate::image_cutout::image::completed::completed_image::CompletedImageFormat;
 
 pub struct GetCompletedOutput {
     data: Vec<u8>,
-    size: ImageSize,
+    format: CompletedImageFormat,
 }
 
 impl GetCompletedOutput {
-    pub fn new(data: Vec<u8>, size: ImageSize) -> Self {
-        Self { data: data, size }
+    pub fn new(data: Vec<u8>, format: CompletedImageFormat) -> Self {
+        Self { data, format }
     }
 
-    pub fn image_data(self) -> (Vec<u8>, ImageSize) {
-        (self.data, self.size)
+    pub fn format(&self) -> CompletedImageFormat {
+        self.format
+    }
+
+    pub fn into_data(self) -> Vec<u8> {
+        self.data
     }
 }

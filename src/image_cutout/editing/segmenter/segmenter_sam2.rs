@@ -573,6 +573,10 @@ mod sam2_test {
     use super::Sam2Segmenter;
     use crate::image_cutout::editing::segmenter::sam2_data::Mask;
     use crate::image_cutout::image::{
+        completed::generator::{
+            generator_impl::CompletedImageGenerator,
+            white_jpeg_generator::WhiteJpegCompletedImageGenerator,
+        },
         image::{id::ImageId, image::Image, raw_data::ImageData, size::ImageSize},
         original::original_image::OriginalImage,
     };
@@ -723,6 +727,31 @@ mod sam2_test {
         let edge = &result.image()[(150 * 1024 + 512) * 4..][..4];
         assert!(edge[3] > 40 && edge[3] < 215, "混ざった画素は半透明のはず: {edge:?}");
         assert!(edge[2] < 80, "背景の水色が残っている: {edge:?}");
+    }
+
+    // 白い背景で保存しても、縁に背景の水色を残さないこと（白と混ぜるのは、色を直した後の画像）。
+    #[test]
+    fn white_background_save_leaves_no_background_color_on_the_edge() {
+        let photo = photo_with_mixed_edge(300, 1024);
+        let segmented =
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
+        let (cutout, size) = segmented.into_image_and_size();
+        let edge_alpha = cutout.image()[(150 * 1024 + 512) * 4 + 3] as f32 / 255.0;
+
+        let saved = WhiteJpegCompletedImageGenerator::new()
+            .generate(&Image::new(cutout, ImageId::new(), size))
+            .into_image();
+        let jpeg = image::load_from_memory(saved.image_data().image()).unwrap().into_rgb8();
+
+        assert_eq!(jpeg.dimensions(), (1024, 300));
+        assert_eq!(jpeg.get_pixel(900, 150).0, [255, 255, 255]);
+        let edge = jpeg.get_pixel(512, 150).0;
+        // 被写体の茶色（青 30）と白だけを混ぜた色。背景が残っていると、青が 50 ほど強くなる
+        let blue_without_background = 30.0 * edge_alpha + 255.0 * (1.0 - edge_alpha);
+        assert!(
+            (edge[2] as f32 - blue_without_background).abs() < 25.0,
+            "背景の水色が残っている: {edge:?}（青は {blue_without_background} のはず）"
+        );
     }
 
     // 編集中に見ている縁と、保存される縁が同じであること。

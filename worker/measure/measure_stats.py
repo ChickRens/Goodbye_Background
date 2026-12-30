@@ -9,7 +9,8 @@ L4_USD_PER_S = 0.000222
 
 _STAGE_LABELS = [
     ("decode", "デコード"),
-    ("track", "推論(tracker)"),
+    ("encode", "推論1: 画像エンコード"),
+    ("track", "推論2: 追跡"),
     ("composite", "合成+ロゴ"),
     ("encode_write", "エンコード書込"),
 ]
@@ -143,6 +144,8 @@ def format_report(video_name: str, runs: list[dict], image: str | None = None) -
         lines.append(f"| {r['run']} | " + " | ".join(cells) + f" | {_f(r['server']['encode_finish_ms'])} |")
     lines += [
         "",
+        "※ 工程は別々のスレッドで重なって進むので、足しても 1 フレームの時間にはならない（いちばん長い工程が全体の速さを決める）。"
+        "推論1 と推論2 は同じ GPU を取り合うので、1 つずつ動かすより長く出る。",
         "※ 差（手元−サーバー）= コンテナ起動・モデル読込・動画の送受信・呼び出しの往復の合計（ウォームでは送受信と往復だけ）。",
         f"※ 推定費用は GPU 秒 × L4 単価 ${L4_USD_PER_S}/秒 の概算。コールドの回は起動→準備完了の秒を足している。"
         "Python が動く前のコンテナ起動分・待機（scaledown_window 60 秒）分・CPU とメモリ分は含まない。"

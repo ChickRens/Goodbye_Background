@@ -5,6 +5,10 @@ Rust サーバー側が同じ署名方式で検証する。署名対象は「{ti
 
 - progress: 0.5 秒未満の間隔の呼び出しは間引く。失敗は握りつぶす。
 - final: 初回を含めて最大 4 回送る（失敗後 1・2・4 秒待ってから再送）。例外は出さない。
+
+本番は BackgroundNotifier で包み、progress を別スレッドで送る。Notifier.progress はサーバーの返事を待つので、
+フレームの処理から直接呼ぶと、送るたびに往復の時間だけ動画の処理が止まる（返事が 0.5 秒以上かかると間引きも効かず、
+毎フレーム止まる）。2026-12-30 まで本番がそうなっていた。measure_app は通知しないので、計測には出ていなかった。
 """
 
 from __future__ import annotations
@@ -12,7 +16,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import threading
 from collections.abc import Callable
+from typing import Protocol
 
 import httpx
 
@@ -86,3 +92,49 @@ class Notifier:
             "X-Signature": sign(self._secret, timestamp, body),
         }
         return self._post(self._url, body, headers)
+
+
+class _Notifier(Protocol):
+    def progress(self, event: dict) -> None: ...
+
+    def final(self, event: dict) -> bool: ...
+
+
+class BackgroundNotifier:
+    """progress を別スレッドで送り、すぐ戻る。送信中に次が来たら、いちばん新しいものだけを取っておく。
+
+    final は、送信中の progress が終わるのを待ってから、呼んだスレッドで送る（final の後に progress が届かない）。
+    まだ送っていない progress は捨てる。1 ジョブに 1 つ作る。final を呼んだらもう使わない。
+    """
+
+    def __init__(self, inner: _Notifier) -> None:
+        self._inner = inner
+        self._waiting: dict | None = None
+        self._closing = False
+        self._cond = threading.Condition()
+        self._thread = threading.Thread(target=self._run, name="notify-progress", daemon=True)
+        self._thread.start()
+
+    def progress(self, event: dict) -> None:
+        with self._cond:
+            self._waiting = event
+            self._cond.notify_all()
+
+    def final(self, event: dict) -> bool:
+        with self._cond:
+            self._closing = True
+            self._cond.notify_all()
+        self._thread.join()
+        return self._inner.final(event)
+
+    def _run(self) -> None:
+        while True:
+            with self._cond:
+                self._cond.wait_for(lambda: self._closing or self._waiting is not None)
+                if self._closing:
+                    return
+                event, self._waiting = self._waiting, None
+            try:
+                self._inner.progress(event)
+            except Exception:
+                pass  # progress は失敗しても処理を止めない

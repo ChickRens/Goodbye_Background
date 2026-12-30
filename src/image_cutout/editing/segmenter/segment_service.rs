@@ -308,6 +308,7 @@ mod segment_service_test {
     use super::{SegmentService, SegmentServiceImpl};
     use crate::{
         image_cutout::editing::{
+            save::{input::SaveInput, usecase::SaveUseCase},
             segmenter::{
                 error::{SegmentServiceError, SegmenterLoadingError, SegmenterRuntimeError},
                 sam2_data::{SAM2InferenceContext, SAM2StaticContext},
@@ -325,6 +326,16 @@ mod segment_service_test {
             },
         },
         image_cutout::image::{
+            completed::{
+                background::SaveBackground,
+                completed_image::CompletedImageFormat,
+                completed_service::{CompletedService, CompletedServiceImpl},
+                generator::{
+                    generator::WebPCompletedImageGenerator,
+                    white_jpeg_generator::WhiteJpegCompletedImageGenerator,
+                },
+                storage::storage_impl::CompletedRepositoryInMemory,
+            },
             image::{id::ImageId, image::Image, raw_data::ImageData, size::ImageSize},
             preview::generator::generator_impl::WebPPreviewImageGenerator,
             original::{
@@ -583,6 +594,35 @@ mod segment_service_test {
             let saved = reduced.service.resegment(reduced.session_id).unwrap();
 
             assert_eq!(saved.image_size(), &ImageSize::new(32, 32).unwrap(), "点 {taps} 個");
+        }
+    }
+
+    // 白い背景の保存も、縮小版ではなく元の写真の大きさの JPEG になること。
+    // 元の写真が届く前なら、小さい JPEG を作らずにエラーにする（届いてから同じ操作で保存できる）。
+    #[test]
+    fn white_background_save_is_a_full_size_jpeg_after_the_full_image_arrives() {
+        for taps in [0, 1] {
+            let reduced = make_reduced_session();
+            for _ in 0..taps {
+                reduced.tap();
+            }
+            let completed_service = Arc::new(CompletedServiceImpl::new(
+                Arc::new(WebPCompletedImageGenerator::new()),
+                Arc::new(WhiteJpegCompletedImageGenerator::new()),
+                Arc::new(CompletedRepositoryInMemory::new(reduced.clock.clone())),
+            ));
+            let save = SaveUseCase::new(Arc::new(reduced.service.clone()), completed_service.clone());
+            let input = || SaveInput::new(reduced.session_id, SaveBackground::White);
+
+            assert!(save.execute(input()).is_err(), "点 {taps} 個: 元の写真が届く前");
+            reduced.attach_full_image();
+            let saved_id = save.execute(input()).unwrap().image_id();
+
+            let saved = completed_service.get(saved_id).unwrap();
+            assert_eq!(saved.format(), CompletedImageFormat::Jpeg);
+            let jpeg = saved.into_image();
+            let decoded = image::load_from_memory(jpeg.image_data().image()).unwrap();
+            assert_eq!((decoded.width(), decoded.height()), (32, 32), "点 {taps} 個");
         }
     }
 

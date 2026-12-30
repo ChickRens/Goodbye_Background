@@ -58,6 +58,7 @@ const editor = initEditor({
     undoBtn: document.getElementById('undo-btn'),
     redoBtn: document.getElementById('redo-btn'),
     saveBtn: document.getElementById('save-btn'),
+    saveBgEl: document.getElementById('save-bg'),
     statusEl: document.getElementById('edit-status'),
     kiwiEl: document.getElementById('edit-kiwi'),
     emptyHintEl: document.getElementById('empty-hint'),

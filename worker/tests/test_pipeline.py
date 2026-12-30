@@ -59,7 +59,17 @@ class FakeTransfer:
         self.content_type = content_type
 
 
-class FakeTracker:
+class OneStep:
+    """encode で何もせず、track で process を呼ぶ（推論を 2 工程に分けない偽のトラッカーの土台）。"""
+
+    def encode(self, frame_rgb):
+        return frame_rgb
+
+    def track(self, encoded, points):
+        return self.process(encoded, points)
+
+
+class FakeTracker(OneStep):
     def __init__(self, present_pattern, raises):
         self._pattern, self._raises, self._i = present_pattern, raises, 0
 
@@ -199,7 +209,7 @@ def test_very_negative_logits_give_zero_alpha_without_warning():
     assert float(alpha.max()) < 1e-6
 
 
-class BlobTracker:
+class BlobTracker(OneStep):
     """体（中央）は毎フレーム、左上の離れた塊は 2 枚目以降だけ出すトラッカー。"""
 
     def __init__(self):
@@ -246,7 +256,7 @@ def test_prompt_frames_rounding_and_collision():
     assert prompt_frames(prompts, 1000, 30.0, 300) == {0: a, 99: c}
 
 
-class RecordingTracker:
+class RecordingTracker(OneStep):
     """受け取った points を記録し、absent_at の番号だけ被写体なしを返す。"""
 
     def __init__(self, absent_at=()):
@@ -306,3 +316,195 @@ def test_prompt_frames_uses_the_frame_shown_at_that_time():
     assert sorted(prompt_frames([Prompt(start, pts), Prompt(1066, pts)], start, 30.0, 300)) == [0, 1]
     # ちょうど境目（2000ms = フレーム 30）は浮動小数の誤差で 29 にしない
     assert sorted(prompt_frames([Prompt(start, pts), Prompt(2000, pts)], start, 30.0, 300)) == [0, 30]
+
+
+# ---- 工程を重ねて動かす（cutout.stages）----
+
+import threading  # noqa: E402
+
+import cutout.pipeline as pipeline  # noqa: E402
+from cutout.video_io import FfmpegError  # noqa: E402
+
+WAIT_S = 5
+
+
+class Clip:
+    """ffmpeg の代わり: 番号を画素に入れたフレームを n 枚返す FrameReader と、受け取ったものを控える Mp4Writer。"""
+
+    def __init__(self, monkeypatch, n=6, read_fails_at=None, write_fails_at=None):
+        self.n, self.read_fails_at, self.write_fails_at = n, read_fails_at, write_fails_at
+        self.read, self.written, self.closed = [], [], False
+        self.second_frame_read = threading.Event()
+        clip = self
+
+        class Reader:
+            def __init__(self, *a):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                pass
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                i = len(clip.read)
+                if i == clip.read_fails_at:
+                    raise FfmpegError("read")
+                if i == clip.n:
+                    raise StopIteration
+                clip.read.append(i)
+                if i == 1:
+                    clip.second_frame_read.set()
+                return np.full((240, 320, 3), i, np.uint8)
+
+        class Writer:
+            def __init__(self, out, *a):
+                self._out = out
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                pass
+
+            def write(self, frame):
+                if len(clip.written) == clip.write_fails_at:
+                    raise FfmpegError("write")
+                clip.written.append(int(frame[120, 160, 0]))
+
+            def close(self):
+                clip.closed = True
+                self._out.write_bytes(b"mp4")
+
+        monkeypatch.setattr(pipeline, "FrameReader", Reader)
+        monkeypatch.setattr(pipeline, "Mp4Writer", Writer)
+
+    def run(self, tmp_path, tracker):
+        video = make_video(tmp_path, fps=30, seconds=1, size=(320, 240), audio=False)
+        transfer, notifier = FakeTransfer(video, 1000, tmp_path), FakeNotifier()
+        run_job(request((0, 1000)), transfer, notifier, lambda total: tracker, LogoBadge.load(LOGO), tmp_path / "work")
+        assert len(notifier.finals) == 1
+        assert not (tmp_path / "work").exists()
+        assert [t.name for t in threading.enumerate() if t.name.startswith("stage-")] == []
+        if notifier.finals[0]["phase"] != "done":
+            assert transfer.uploaded is None
+        return notifier
+
+
+def test_frames_are_written_in_order(tmp_path, monkeypatch):
+    clip = Clip(monkeypatch, n=20)
+    ev = clip.run(tmp_path, RecordingTracker()).events
+    assert clip.written == list(range(20)) and clip.closed
+    assert (ev[-1]["phase"], ev[-1]["frames"]) == ("done", 20)
+    progress = [e["progress"] for e in ev if e["phase"] == "tracking"]
+    assert progress == [min(1.0, i / 30) for i in range(1, 21)]  # 書き出した枚数ぶんだけ、順に進む
+
+
+def test_tracks_and_encodes_the_next_frame_while_this_one_is_in_progress(tmp_path, monkeypatch):
+    """1 枚目の追跡中に 2 枚目のエンコードが、1 枚目の合成中に 2 枚目の追跡が進む（1 列に並べると、ここで時間切れになる）。"""
+    clip = Clip(monkeypatch)
+    second_encoded, second_tracked = threading.Event(), threading.Event()
+    overlapped = []
+
+    class Tracker:
+        def __init__(self):
+            self._encoded = self._tracked = 0
+
+        def encode(self, frame):
+            self._encoded += 1
+            if self._encoded == 2:
+                second_encoded.set()
+            return frame
+
+        def track(self, encoded, points):
+            if self._tracked == 0:
+                overlapped.append(second_encoded.wait(WAIT_S))
+            self._tracked += 1
+            if self._tracked == 2:
+                second_tracked.set()
+            return FrameResult(np.full((512, 512), 10.0, np.float32), True)
+
+    real, first = pipeline.composite, []
+
+    def slow_first_composite(*a):
+        if not first:
+            first.append(1)
+            overlapped.append(second_tracked.wait(WAIT_S))
+        return real(*a)
+
+    monkeypatch.setattr(pipeline, "composite", slow_first_composite)
+    assert clip.run(tmp_path, Tracker()).finals[0]["phase"] == "done"
+    assert overlapped == [True, True]
+    assert clip.written == list(range(6))
+
+
+def test_read_error_in_the_middle_is_internal_error(tmp_path, monkeypatch):
+    clip = Clip(monkeypatch, read_fails_at=3)
+    assert final(clip.run(tmp_path, RecordingTracker()).events) == ("failed", "internal_error")
+    assert clip.written == [0, 1, 2]  # 前のフレームは先に全部書かれる（1 列に並べたときと同じ）
+
+
+def test_read_error_on_the_first_frame_is_unsupported_video(tmp_path, monkeypatch):
+    clip = Clip(monkeypatch, read_fails_at=0)
+    assert final(clip.run(tmp_path, RecordingTracker()).events) == ("failed", "unsupported_video")
+
+
+def test_no_frames_is_range_out_of_bounds(tmp_path, monkeypatch):
+    assert final(Clip(monkeypatch, n=0).run(tmp_path, RecordingTracker()).events) == ("failed", "range_out_of_bounds")
+
+
+def test_missing_subject_wins_over_a_later_read_error(tmp_path, monkeypatch):
+    """2 枚目の読み込みが先に失敗していても、1 枚目に被写体がいなければ subject_not_found（1 列に並べたときと同じ）。"""
+    clip = Clip(monkeypatch, read_fails_at=1)
+    assert final(clip.run(tmp_path, RecordingTracker(absent_at={0})).events) == ("failed", "subject_not_found")
+    assert clip.written == []
+
+
+@pytest.mark.parametrize("step", ["encode", "track"])
+def test_inference_error_in_the_middle_is_internal_error(tmp_path, monkeypatch, step):
+    clip = Clip(monkeypatch)
+
+    class Broken(RecordingTracker):
+        calls = 0
+
+        def _maybe_fail(self, name):
+            if name == step:
+                self.calls += 1
+                if self.calls == 4:
+                    raise RuntimeError("boom")
+
+        def encode(self, frame):
+            self._maybe_fail("encode")
+            return super().encode(frame)
+
+        def track(self, encoded, points):
+            self._maybe_fail("track")
+            return super().track(encoded, points)
+
+    assert final(clip.run(tmp_path, Broken()).events) == ("failed", "internal_error")
+    assert clip.written == [0, 1, 2]
+
+
+def test_compositing_error_in_the_middle_is_internal_error(tmp_path, monkeypatch):
+    clip = Clip(monkeypatch)
+    real, calls = pipeline.composite, []
+
+    def broken(*a):
+        calls.append(1)
+        if len(calls) == 4:
+            raise RuntimeError("boom")
+        return real(*a)
+
+    monkeypatch.setattr(pipeline, "composite", broken)
+    assert final(clip.run(tmp_path, RecordingTracker()).events) == ("failed", "internal_error")
+    assert clip.written == [0, 1, 2]
+
+
+def test_write_error_in_the_middle_is_internal_error(tmp_path, monkeypatch):
+    clip = Clip(monkeypatch, n=30, write_fails_at=3)
+    assert final(clip.run(tmp_path, RecordingTracker()).events) == ("failed", "internal_error")
+    assert len(clip.read) < 30  # 書けなくなったら、残りのフレームは処理しない
