@@ -138,6 +138,9 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
 11. **segment/undo/redo の切り抜きはプレビュー解像度**: `PreviewImageGenerator::resize_to_preview` で
     縮小した元画像を `segment_fast` の `output_image` に渡す。縁の処理は save と同じ（`_cut_out`）。フル解像度で処理するのは save（resegment）だけ。
     座標変換には `original_image` のサイズを使うので、2つを取り違えないこと
+    **「元画像」が縮小版のこともある**: ブラウザは大きな写真を縮小して `/upload?reduced=true` で先に送り、元の写真は
+    `/upload-original` で後から届く（`Session::full_image()`）。点の座標と推論は縮小版、`/save` だけが元の写真を使う。
+    保存に使う画像を `session.image_id()` から取らないこと（小さい画像が保存される）
 12. **保存用 WebP は quality 95 / method 2**（オーナー判断: 速度とファイルサイズの中間）。
     変えるときは `image_cutout/image/completed/generator/generator.rs` の計測表を参照
 13. **マイグレーションは DB ごと**: `migrations/sqlite/` と `migrations/postgres/` の両方に追加する。
@@ -182,9 +185,6 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
     仕様 `docs/superpowers/specs/2026-11-12-video-upload-trim-design.md`）。**サーバー・ワーカーが受け取る時刻（`range_ms`・
     `time_ms`）は切り出した動画の時刻**で、元の動画の時刻から整数の `offsetMs` を引いたもの。サーバーは元の動画の時刻を知らない
     （知る必要もない）。切り出せない形（断片化 MP4 など）のときは元のファイルを丸ごと送り、時刻もそのまま
-19. **「元画像」が縮小版のことがある**: ブラウザは大きな写真を縮小して `/upload?reduced=true` で先に送り、元の写真は
-    `/upload-original` で後から届く（`Session::full_image()`）。点の座標と推論は縮小版、`/save` だけが元の写真を使う。
-    保存に使う画像を `session.image_id()` から取らないこと（小さい画像が保存される）
 
 ## 既知の問題（修正タスクの候補。詳細と根拠は docs/ARCHITECTURE.md）
 
