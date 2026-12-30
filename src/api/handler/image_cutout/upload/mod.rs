@@ -1,4 +1,5 @@
-//! `POST /upload`（request.rs が無いのは multipart を直接読むため）。
+//! `POST /upload`。
 
 pub mod handler;
+pub mod request;
 pub mod response;

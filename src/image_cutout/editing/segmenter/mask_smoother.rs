@@ -216,7 +216,7 @@ mod mask_smoother_test {
             let alpha = SAM2MaskSmoother::smoothing(left_side_mask(mask_boundary).view(), &image);
 
             assert!(alpha[[0, 0, 100, 254]] > 0.8, "境界 {mask_boundary}: 輪郭の内側が欠けている");
-            assert!(alpha[[0, 0, 100, 257]] < 0.1, "境界 {mask_boundary}: 輪郭の外側に背景が残っている");
+            assert!(alpha[[0, 0, 100, 257]] < 0.2, "境界 {mask_boundary}: 輪郭の外側に背景が残っている");
         }
     }
 

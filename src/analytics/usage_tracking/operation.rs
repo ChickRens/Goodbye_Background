@@ -5,6 +5,8 @@
 
 pub enum UsageOperation {
     Upload,
+    /// `POST /upload-original`
+    UploadOriginal,
     Segment,
     Undo,
     Redo,
@@ -22,6 +24,7 @@ impl UsageOperation {
     pub fn new(operation: &str) -> Self {
         match operation {
             "upload" => Self::Upload,
+            "upload-original" => Self::UploadOriginal,
             "segment" => Self::Segment,
             "save" => Self::Save,
             "undo" => Self::Undo,
@@ -41,6 +44,13 @@ impl UsageOperation {
 #[cfg(test)]
 mod operation_test {
     use super::UsageOperation;
+
+    // 元の写真の追加は、アップロードした枚数（upload）に混ぜないこと。
+    #[test]
+    fn usage_operation_separates_upload_original_from_upload() {
+        assert!(matches!(UsageOperation::new("upload"), UsageOperation::Upload));
+        assert!(matches!(UsageOperation::new("upload-original"), UsageOperation::UploadOriginal));
+    }
 
     #[test]
     fn usage_operation_maps_video_paths() {

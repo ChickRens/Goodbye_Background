@@ -13,6 +13,7 @@
 import { createStore } from './store.js?v=1.10.0';
 import { initStrip } from './strip.js?v=1.10.0';
 import { initEditor } from './editor.js?v=1.10.0';
+import { createOriginalSender } from './photo-upload.js?v=1.10.0';
 import { takeFiles } from './handoff.js?v=1.10.0';
 import { showToast } from './toast.js?v=1.10.0';
 import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.10.0';
@@ -38,8 +39,19 @@ const store = createStore();
 // 写真が無い間、選択エリアで立って待つキーウィ（エリアが隠れている間は kiwi.js が止める）
 mountKiwi(document.getElementById('dropzone-kiwi'), { pose: 'stand' });
 
+// 縮小版で編集を始めた写真の、元のファイルを裏で送るもの
+const originals = createOriginalSender({
+  store,
+  onRejected: (localId, err) => {
+    const session = store.getSession(localId);
+    const name = session && session.file ? session.file.name : '写真';
+    showToast({ type: 'danger', message: `${name} は元の解像度で保存できません: ${err.message}`, code: err.code });
+  },
+});
+
 const editor = initEditor({
   store,
+  originals,
   elements: {
     canvasEl: document.getElementById('edit-canvas'),
     modeButtons: [document.getElementById('mode-keep'), document.getElementById('mode-remove')],
@@ -55,6 +67,7 @@ const editor = initEditor({
 
 const strip = initStrip({
   store,
+  originals,
   dropzoneEl: document.getElementById('dropzone'),
   stripWrapEl: document.getElementById('strip-wrap'),
   stripEl: document.getElementById('strip'),
@@ -85,8 +98,10 @@ async function start() {
       redoStack: rec.redoStack || [],
       touchedAt: rec.touchedAt,
       createdAt: rec.createdAt,
+      originalPending: Boolean(rec.originalPending),
       status: expired ? 'expired' : rec.status,
     });
+    if (rec.originalPending && !expired) originals.send(rec.localId);
   }
   // 復元が終わってから保存を始める（復元途中の状態を書き戻さない）
   startAutoSave(store);

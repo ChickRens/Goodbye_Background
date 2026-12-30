@@ -6,9 +6,10 @@
 //!    → 256x256 マスク（ロジット）
 //! 3. `mask_resizer`: 256x256 → 出力サイズへバイリニア補間（ロジットのまま）。
 //!    出力サイズは segment/undo/redo ならプレビュー解像度、save なら元画像サイズ
-//! 4. （save 時のみ）`mask_smoother`: 境界付近だけガイデッドフィルタでエッジを元画像に沿わせる
-//! 5. `mask_applier`: clamp(ロジット × 255) を元画像のアルファチャンネルに書き込む
-//!    （= ロジット 0 付近の狭い帯以外は完全に透明 / 不透明。sigmoid は掛けないこと）
+//! 4. `mask_smoother`: 縁の近くだけ、写真の色を手がかりに輪郭へ合わせ直す（0〜1 のアルファになる）
+//! 5. `mask_applier`: アルファチャンネルに書き込む
+//! 6. `foreground_colors`: 半透明の縁に混ざった背景の色を消す
+//!    （`box_filter` と `small_guide` は 4 と 6 の部品。ロジットに sigmoid は掛けないこと）
 
 pub mod box_filter;
 pub mod error;

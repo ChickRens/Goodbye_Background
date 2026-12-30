@@ -12,13 +12,13 @@
 //! ポイント(元画像座標) --_scale_prompt--> 1024座標 --prompt encoder--> sparse/dense
 //! 前回マスク(あれば) ------------------------------^
 //! StaticContext(特徴量) + sparse/dense + image_pe --mask decoder--> Mask(256x256 ロジット)
-//! Mask --resize--> 出力サイズ --(save時のみ平滑化)--> アルファに適用（全てロジットのまま）
+//! Mask --resize--> 出力サイズ（ロジットのまま）--縁を写真に合わせる--> アルファに適用 --> 縁の背景色を消す
 //! ```
 //! Mask はロジットのまま `SAM2InferenceContext` に保存され、次回推論の入力になる。
 //!
 //! **ロジットに sigmoid を掛けてはいけない。** 256x256 のマスクを拡大すると境界のロジットは
 //! なだらかな坂になり、sigmoid だと坂全体（数十 px）が半透明になって被写体の周りに「もや」がかかる
-//! （2026-11 に一度入れて実画像で発生し、戻した）。`mask_applier` の `clamp(logit * 255)` は
+//! （2026-11 に一度入れて実画像で発生し、戻した）。`mask_smoother` の最初の `clamp(logit, 0, 1)` は
 //! 「ロジット 0〜1 の狭い帯だけ半透明」= SAM2 公式の「ロジット 0 で二値化」とほぼ同じで、これが正しい。
 //!
 //! スレッド安全性: 各 ONNX セッションは `Arc<Mutex<Session>>`。`Clone` しても同じセッションを共有する。
@@ -420,12 +420,12 @@ impl Sam2Segmenter {
         Ok(Self::_cut_out(mask, output_image))
     }
 
-    /// マスク → 切り抜き画像（保存用）。元画像の解像度で切り抜く。
+    /// マスク → 切り抜き画像（保存用）。`output_image` は元の解像度の写真。
     fn _generate_image_high_quality(
         mask: &Mask,
-        original_image: &OriginalImage,
+        output_image: &Image,
     ) -> Result<SegmentedImage, SegmenterRuntimeError> {
-        Ok(Self::_cut_out(mask, original_image.image()))
+        Ok(Self::_cut_out(mask, output_image))
     }
 
     /// リサイズ → 縁を写真の輪郭に沿わせる → アルファに適用 → 縁に混ざった背景の色を消す。
@@ -503,6 +503,7 @@ impl ImageSegmenter for Sam2Segmenter {
         static_context: &Self::StaticContext,
         inference_context: &Self::InferenceContext,
         input_scaled_points: &[Point],
+        output_image: &Image,
     ) -> Result<(Self::InferenceContext, SegmentedImage), SegmenterRuntimeError> {
         let start = Instant::now();
         let mask = self._inference(
@@ -515,7 +516,7 @@ impl ImageSegmenter for Sam2Segmenter {
         println!("SAM2 inference: {:?}", end);
 
         let start = Instant::now();
-        let segmented = Self::_generate_image_high_quality(&mask, original_image)?;
+        let segmented = Self::_generate_image_high_quality(&mask, output_image)?;
         let end = start.elapsed();
         println!("SAM2 generate image: {:?}", end);
 
@@ -659,7 +660,7 @@ mod sam2_test {
         let original_image = uniform_original_image(2, 2560);
 
         let segmented =
-            Sam2Segmenter::_generate_image_high_quality(&ramp_logit_mask(), &original_image)
+            Sam2Segmenter::_generate_image_high_quality(&ramp_logit_mask(), original_image.image())
                 .unwrap();
         let (result_image, _) = segmented.into_image_and_size();
 
@@ -697,7 +698,7 @@ mod sam2_test {
         let photo = photo_with_mixed_edge(300, 1024);
 
         let segmented =
-            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), &photo).unwrap();
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
         let (result, size) = segmented.into_image_and_size();
 
         assert_eq!(&size, photo.image().image_size());
@@ -716,7 +717,7 @@ mod sam2_test {
         let photo = photo_with_mixed_edge(300, 1024);
 
         let segmented =
-            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), &photo).unwrap();
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
         let (result, _) = segmented.into_image_and_size();
 
         let edge = &result.image()[(150 * 1024 + 512) * 4..][..4];
@@ -730,7 +731,7 @@ mod sam2_test {
         let photo = photo_with_mixed_edge(150, 600);
 
         let preview = Sam2Segmenter::_generate_image_fast(&left_half_mask(), photo.image()).unwrap();
-        let saved = Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), &photo).unwrap();
+        let saved = Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
 
         assert_eq!(preview.into_image_and_size().0, saved.into_image_and_size().0);
     }

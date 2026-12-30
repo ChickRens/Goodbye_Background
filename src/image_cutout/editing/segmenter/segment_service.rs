@@ -7,7 +7,8 @@
 //! 4. SAM2 で推論し、元画像サイズの「アルファ付き RGBA」を作る
 //! 5. 新しい ImageId を振った `Image` を返す（プレビュー生成・保存はユースケース側の仕事）
 //!    segment/undo/redo の結果は **プレビュー解像度**（表示にしか使わないため）、
-//!    resegment（save 用）の結果だけが元画像の解像度
+//!    resegment（save 用）の結果だけが元の写真の解像度。ブラウザが縮小版で始めたセッションでは、ここでの
+//!    「元画像」は縮小版で、保存だけ後から届いた元の写真（`FullImage`）を使う
 //!
 //! 各操作の違い:
 //! | 操作 | 履歴の変更 | 推論 | 新マスクを履歴に保存 |
@@ -46,7 +47,12 @@ use crate::{
         segmenter_input::storage::storage::SegmenterInputImageStorage,
     },
     image_cutout::point::point::Point,
-    image_cutout::session::{id::SessionId, repository::repository::SessionRepository},
+    image_cutout::session::{
+        error::FullImageError,
+        id::SessionId,
+        repository::repository::SessionRepository,
+        session::{FullImage, Session},
+    },
 };
 
 pub trait SegmentService: Send + Sync {
@@ -88,6 +94,7 @@ impl SegmentService for SegmentServiceImpl {
 
         println!("Input Point: {:?}", point);
         let session = self.session_repo.get(&session_id)?;
+        self.keep_full_image_alive(&session);
         let image_id = *session.image_id();
 
         let original_image = self.image_repo.get(&image_id)?;
@@ -137,6 +144,7 @@ impl SegmentService for SegmentServiceImpl {
         let lock = self.session_locks.lock_for(session_id);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let session = self.session_repo.get(&session_id)?;
+        self.keep_full_image_alive(&session);
         let image_id = *session.image_id();
 
         let original_image = self.image_repo.get(&image_id)?;
@@ -184,14 +192,20 @@ impl SegmentService for SegmentServiceImpl {
         let session = self.session_repo.get(&session_id)?;
         let image_id = *session.image_id();
         let original_image = self.image_repo.get(&image_id)?;
+        // 縮小版で編集していても、保存は元の写真から作る。届いていなければ、黙って小さい画像を返さずエラーにする。
+        let full_image = match session.full_image() {
+            FullImage::SameAsUploaded => original_image.clone(),
+            FullImage::Attached(full_image_id) => self.image_repo.get(&full_image_id)?,
+            FullImage::Awaiting => return Err(FullImageError::NotReady.into()),
+        };
 
         let input_image = self.input_storage.get(image_id)?;
         let session = self.editing_session_repo.get(&session_id)?;
         let input_points = session.points();
 
-        // 0 点で保存 = 元画像をそのまま保存。この場合だけ返す ImageId が元画像と同じになる。
+        // 0 点で保存 = 元の写真をそのまま保存。この場合だけ返す ImageId が元の写真と同じになる。
         if input_points.is_empty() {
-            return Ok(original_image.image().clone());
+            return Ok(full_image.image().clone());
         }
 
         let (_, segmented_image) = self.segmenter.segment_high_quality(
@@ -200,6 +214,7 @@ impl SegmentService for SegmentServiceImpl {
             session.static_context(),
             session.inference_context(),
             &input_points,
+            full_image.image(),
         )?;
 
         let (segmented_image_data, size) = segmented_image.into_image_and_size();
@@ -212,6 +227,7 @@ impl SegmentService for SegmentServiceImpl {
         let lock = self.session_locks.lock_for(session_id);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let session = self.session_repo.get(&session_id)?;
+        self.keep_full_image_alive(&session);
         let image_id = *session.image_id();
 
         let original_image = self.image_repo.get(&image_id)?;
@@ -246,6 +262,14 @@ impl SegmentService for SegmentServiceImpl {
 }
 
 impl SegmentServiceImpl {
+    /// 元の写真は保存まで使わないので、編集のたびに触って期限（最後のアクセスから 10 分）を延ばす。
+    /// もう消えていたら保存のときに分かるので、ここでは編集を止めない。
+    fn keep_full_image_alive(&self, session: &Session) {
+        if let FullImage::Attached(full_image_id) = session.full_image() {
+            let _ = self.image_repo.get(&full_image_id);
+        }
+    }
+
     pub fn new(
         session_repository: Arc<dyn SessionRepository>,
         image_segmenter: Arc<
@@ -279,13 +303,13 @@ impl SegmentServiceImpl {
 
 #[cfg(test)]
 mod segment_service_test {
-    use std::{sync::Arc, thread, time::Duration, time::Instant};
+    use std::{sync::Arc, sync::Mutex, thread, time::Duration, time::Instant};
 
     use super::{SegmentService, SegmentServiceImpl};
     use crate::{
         image_cutout::editing::{
             segmenter::{
-                error::{SegmenterLoadingError, SegmenterRuntimeError},
+                error::{SegmentServiceError, SegmenterLoadingError, SegmenterRuntimeError},
                 sam2_data::{SAM2InferenceContext, SAM2StaticContext},
                 segmented_image::SegmentedImage,
                 segmenter::ImageSegmenter,
@@ -318,13 +342,17 @@ mod segment_service_test {
                 },
             },
         },
-        maintenance::deleting_expired_entries::clock::clock_impl::FakeClock,
+        maintenance::deleting_expired_entries::{
+            clock::{clock::AppClock, clock_impl::FakeClock},
+            repository::DeleteExpiredRepository,
+        },
         image_cutout::point::{
             coordinate::Coordinate,
             point::{Point, PointLabel},
             point_history::PointHistory,
         },
         image_cutout::session::{
+            error::FullImageError,
             id::SessionId,
             repository::{repository::SessionRepository, repository_impl::SessionRepositoryInMemory},
             session::Session,
@@ -378,6 +406,7 @@ mod segment_service_test {
             static_context: &SAM2StaticContext,
             inference_context: &SAM2InferenceContext,
             input_points: &[Point],
+            output_image: &Image,
         ) -> Result<(SAM2InferenceContext, SegmentedImage), SegmenterRuntimeError> {
             self.segment_fast(
                 input_image,
@@ -385,7 +414,7 @@ mod segment_service_test {
                 static_context,
                 inference_context,
                 input_points,
-                original_image.image(),
+                output_image,
             )
         }
     }
@@ -462,5 +491,130 @@ mod segment_service_test {
         let image = service.segment(session_id, point).unwrap();
 
         assert_eq!(image.image_size(), &ImageSize::new(4, 4).unwrap());
+    }
+
+    /// 進められる時計（期限切れのテスト用）。
+    #[derive(Clone)]
+    struct MovableClock(Arc<Mutex<Instant>>);
+
+    impl MovableClock {
+        fn advance(&self, duration: Duration) {
+            *self.0.lock().unwrap() += duration;
+        }
+    }
+
+    impl AppClock for MovableClock {
+        fn now(&self) -> Instant {
+            *self.0.lock().unwrap()
+        }
+    }
+
+    struct ReducedSession {
+        service: SegmentServiceImpl,
+        session_repo: Arc<SessionRepositoryInMemory>,
+        image_repo: Arc<OriginalImageRepositoryInMemory>,
+        clock: MovableClock,
+        session_id: SessionId,
+    }
+
+    /// 縮小版（8x8）で始め、元の写真（32x32）がまだ届いていないセッション。
+    fn make_reduced_session() -> ReducedSession {
+        let clock = MovableClock(Arc::new(Mutex::new(Instant::now())));
+        let session_repo = Arc::new(SessionRepositoryInMemory::new(clock.clone()));
+        let image_repo = Arc::new(OriginalImageRepositoryInMemory::new(Arc::new(clock.clone())));
+        let input_storage = Arc::new(SegmenterInputStorageInMemory::new(clock.clone()));
+        let editing_session_repo = Arc::new(SAM2EditingSessionRepository::new(clock.clone()));
+
+        let reduced = square_image(8);
+        let session_id = SessionId::new();
+        session_repo.save(Session::awaiting_full_image(session_id, *reduced.image_id()));
+        input_storage.save(SegmenterInputImage::new(reduced.clone()));
+        image_repo.save(OriginalImage::new(reduced));
+        editing_session_repo.save(
+            &session_id,
+            CommonEditingSession::new(
+                PointHistory::new(10),
+                SAM2StaticContext::default(),
+                InferenceContextHistory::new(10, SAM2InferenceContext::default()),
+                1.0,
+            ),
+        );
+        let service = SegmentServiceImpl::new(
+            session_repo.clone(),
+            Arc::new(SlowFakeSegmenter),
+            image_repo.clone(),
+            editing_session_repo,
+            input_storage,
+            Arc::new(EditingSessionLocks::new(clock.clone())),
+            Arc::new(WebPPreviewImageGenerator::new(4)),
+        );
+        ReducedSession { service, session_repo, image_repo, clock, session_id }
+    }
+
+    fn square_image(side: u16) -> Image {
+        let pixels = vec![255; side as usize * side as usize * 4];
+        Image::new(ImageData::new(pixels), ImageId::new(), ImageSize::new(side, side).unwrap())
+    }
+
+    impl ReducedSession {
+        fn attach_full_image(&self) {
+            let full = square_image(32);
+            let session = self.session_repo.get(&self.session_id).unwrap();
+            self.session_repo.save(session.with_full_image(*full.image_id()));
+            self.image_repo.save(OriginalImage::new(full));
+        }
+
+        fn tap(&self) {
+            let point = Point::new(Coordinate::new(1, 1), PointLabel::FOREGROUND);
+            self.service.segment(self.session_id, point).unwrap();
+        }
+    }
+
+    // 縮小版で編集しても、保存は後から届いた元の写真の解像度で作ること（点が 0 個のときも）。
+    #[test]
+    fn resegment_uses_the_full_image_after_it_arrives() {
+        for taps in [0, 1] {
+            let reduced = make_reduced_session();
+            for _ in 0..taps {
+                reduced.tap();
+            }
+            reduced.attach_full_image();
+
+            let saved = reduced.service.resegment(reduced.session_id).unwrap();
+
+            assert_eq!(saved.image_size(), &ImageSize::new(32, 32).unwrap(), "点 {taps} 個");
+        }
+    }
+
+    // 元の写真が届く前に保存しようとしたら、黙って小さい画像を返さずにエラーにすること。
+    #[test]
+    fn resegment_fails_until_the_full_image_arrives() {
+        let reduced = make_reduced_session();
+        reduced.tap();
+
+        let result = reduced.service.resegment(reduced.session_id);
+
+        assert_eq!(result, Err(SegmentServiceError::FullImage(FullImageError::NotReady)));
+    }
+
+    // 編集を続けている間は、保存まで使わない元の写真も期限切れにしないこと。
+    #[test]
+    fn editing_keeps_the_full_image_alive() {
+        let reduced = make_reduced_session();
+        reduced.attach_full_image();
+        let minutes = |minutes: u64| Duration::from_secs(minutes * 60);
+        let edits: [&dyn Fn(); 3] = [
+            &|| reduced.tap(),
+            &|| drop(reduced.service.undo(reduced.session_id).unwrap()),
+            &|| drop(reduced.service.redo(reduced.session_id).unwrap()),
+        ];
+
+        for edit in edits {
+            reduced.clock.advance(minutes(6));
+            edit();
+            reduced.image_repo.delete_expired(reduced.clock.now(), minutes(10));
+        }
+
+        assert!(reduced.service.resegment(reduced.session_id).is_ok());
     }
 }

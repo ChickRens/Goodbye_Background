@@ -10,6 +10,7 @@ use crate::{
         undo::error::UndoUseCaseError,
     },
     image_cutout::image_io::{
+        attach_full_image::error::AttachFullImageUseCaseError,
         get_completed::error::GetCompletedUseCaseError, get_preview::error::GetPreviewUseCaseError,
         upload::error::UploadUseCaseError,
     },
@@ -29,6 +30,7 @@ parent_error!(
         SegmentUseCase(SegmentUseCaseError),
         UndoUseCase(UndoUseCaseError),
         UploadUseCase(UploadUseCaseError),
+        AttachFullImageUseCase(AttachFullImageUseCaseError),
         SaveUseCase(SaveUseCaseError),
         GetCompletedUseCase(GetCompletedUseCaseError),
         PrepareSegmentUseCase(PrepareSegmentUseCaseError),

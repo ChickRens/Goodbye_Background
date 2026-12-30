@@ -13,7 +13,7 @@ use crate::{
     api::handler::image_cutout::{
         get_completed::handler::get_completed_image, get_preview::handler::get_preview,
         redo::handler::redo, save::handler::save, segment::handler::segment, undo::handler::undo,
-        upload::handler::upload,
+        upload::handler::upload, upload_original::handler::upload_original,
     },
     analytics::{
         experiment_tracking::experiment_recorder::ExperimentRecorder,
@@ -43,7 +43,8 @@ use crate::{
 ///
 /// | パス | ハンドラ | 入力 | 出力 |
 /// |---|---|---|---|
-/// | `/upload` | `upload` | multipart（フィールド名 `file`） | `{session_id, image_id}` |
+/// | `/upload` | `upload` | multipart（フィールド名 `file`）。ブラウザで縮小した画像なら `?reduced=true` | `{session_id, image_id}` |
+/// | `/upload-original` | `upload_original` | `?session_id=` + multipart（`file`。`reduced=true` で始めたセッションの元の写真） | 204 |
 /// | `/get-preview` | `get_preview` | `{image_id}` | `image/webp` バイナリ |
 /// | `/segment` | `segment` | `{session_id, x, y, is_foreground}` | `{image_id}` |
 /// | `/undo` | `undo` | `{session_id}` | `{image_id}` |
@@ -58,7 +59,7 @@ use crate::{
 /// レイヤーの注意点（axum の `.layer` は「それ以前に追加した route」にだけ掛かる）:
 /// - `DefaultBodyLimit` 10MB: アップロード画像の上限。画像のルートと、動画のプレビュー用フレームの登録にだけ掛ける
 ///   （それ以外の動画の本文は小さい JSON）
-/// - `track_usage`: 画像の 7 API と、動画の作成・開始の利用ログを記録する
+/// - `track_usage`: 画像の 8 API と、動画の作成・開始の利用ログを記録する
 /// - 動画の取得（ポーリング）・プレビュー・通知は `track_usage` の後に merge するので記録しない
 /// - `/track-visit`（流入元の記録。`visit_routes`）と `/track-experiment`（A/B テストの記録。`experiment_routes`）も
 ///   `track_usage` の後に merge する（`visit_records`・`experiment_events` に別に記録する）
@@ -76,6 +77,7 @@ pub fn route(
     let (video_tracked, video_untracked) = video_routes(video);
     Router::new()
         .route("/upload", post(upload))
+        .route("/upload-original", post(upload_original))
         .route("/get-preview", post(get_preview))
         .route("/segment", post(segment))
         .route("/undo", post(undo))

@@ -5,8 +5,8 @@ import {
   redoEdit,
   saveImage,
   getCompletedImage,
-  uploadImage,
 } from './api.js?v=1.10.0';
+import { uploadPhoto } from './photo-upload.js?v=1.10.0';
 import { createCanvasController } from './canvas.js?v=1.10.0';
 import { showToast } from './toast.js?v=1.10.0';
 import { mountKiwi } from './kiwi.js?v=1.10.0';
@@ -50,7 +50,7 @@ const EXTENSION_BY_MIME = {
   'image/jpeg': 'jpg',
 };
 
-export function initEditor({ store, elements }) {
+export function initEditor({ store, elements, originals }) {
   const {
     canvasEl,
     modeButtons,
@@ -339,6 +339,8 @@ export function initEditor({ store, elements }) {
     store.updateSession(localId, { busy: true, status: 'saving' });
     setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）', { wait: true });
     try {
+      // 保存は元の写真から作る。裏で送っている途中なら、終わるのを待つ（js/photo-upload.js）
+      if (session.originalPending) await originals.ensure(localId);
       const { imageId: completedImageId } = await saveImage(session.sessionId);
       store.updateSession(localId, { touchedAt: Date.now() });
       setStatus('ダウンロード準備中…', { wait: true });
@@ -402,15 +404,17 @@ export function initEditor({ store, elements }) {
     store.updateSession(localId, { busy: true });
     if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…', { wait: true });
     try {
-      const { sessionId, imageId } = await uploadImage(session.file);
+      const { sessionId, imageId, originalPending } = await uploadPhoto(session.file);
       store.updateSession(localId, {
         sessionId,
         imageId,
+        originalPending,
         status: 'ready',
         points: [],
         redoStack: [],
         touchedAt: Date.now(),
       });
+      if (originalPending) originals.send(localId);
       if (localId === currentLocalId) {
         controller.setPoints([]);
         setStatus('');
