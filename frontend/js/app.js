@@ -10,15 +10,15 @@
  * 読み込んで自分で選んだ写真と同じ流れでアップロードし、すぐ切り抜きを試せるようにする。
  * 写真のアップロードが成功するたびに A/B テストの出来事を記録する（お試しは try_upload、それ以外は own_upload）。
  */
-import { createStore } from './store.js?v=1.10.0';
-import { initStrip } from './strip.js?v=1.10.0';
-import { initEditor } from './editor.js?v=1.10.0';
-import { takeFiles } from './handoff.js?v=1.10.0';
-import { showToast } from './toast.js?v=1.10.0';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.10.0';
-import { trackVisit } from './visit.js?v=1.10.0';
-import { mountKiwi } from './kiwi.js?v=1.10.0';
-import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.10.0';
+import { createStore } from './store.js?v=1.11.0';
+import { initStrip } from './strip.js?v=1.11.0';
+import { initEditor } from './editor.js?v=1.11.0';
+import { takeFiles } from './handoff.js?v=1.11.0';
+import { showToast } from './toast.js?v=1.11.0';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.11.0';
+import { trackVisit } from './visit.js?v=1.11.0';
+import { mountKiwi } from './kiwi.js?v=1.11.0';
+import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.11.0';
 
 const TRY_IMAGE_URL = 'assets/kiwi-example-before.png';
 const TRY_IMAGE_NAME = 'お試し-キーウィ.png';
