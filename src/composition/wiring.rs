@@ -29,7 +29,10 @@ use crate::{
     image_cutout::image::{
         completed::{
             completed_service::{CompletedService, CompletedServiceImpl},
-            generator::generator::WebPCompletedImageGenerator,
+            generator::{
+                generator::WebPCompletedImageGenerator,
+                white_jpeg_generator::WhiteJpegCompletedImageGenerator,
+            },
             storage::storage_impl::CompletedRepositoryInMemory,
         },
         original::original_repository::repository_impl::OriginalImageRepositoryInMemory,
@@ -112,7 +115,6 @@ impl App {
         let session_locks = Arc::new(EditingSessionLocks::new(clock.clone()));
         // SAM2 の image encoder は 1024x1024 固定入力。
         let input_generator = SAM2InputGenerator::new(1024, 1024);
-        let completed_image_generator = WebPCompletedImageGenerator::new();
         let completed_image_repo = Arc::new(CompletedRepositoryInMemory::new(clock.clone()));
 
         // ---- サービス（複数ユースケースで共有するドメインロジック） ----
@@ -139,7 +141,8 @@ impl App {
             preview_generator.clone(),
         ));
         let completed_service: Arc<dyn CompletedService> = Arc::new(CompletedServiceImpl::new(
-            Arc::new(completed_image_generator),
+            Arc::new(WebPCompletedImageGenerator::new()),
+            Arc::new(WhiteJpegCompletedImageGenerator::new()),
             completed_image_repo.clone(),
         ));
 
@@ -215,7 +218,7 @@ impl App {
         Ok(self.redo_usecase.execute(input)?)
     }
 
-    /// `/save`: 現在のポイントで高品質推論（エッジ平滑化あり）し、保存用 WebP を作る。
+    /// `/save`: 現在のポイントで高品質推論（エッジ平滑化あり）し、選ばれた背景（透明 = WebP / 白 = JPEG）の保存用画像を作る。
     /// 返す image_id は `/get-completed` 用（プレビューストアには入らない）。
     pub fn save(&self, input: SaveInput) -> Result<SaveOutput, ApplicationError> {
         Ok(self.save_usecase.execute(input)?)

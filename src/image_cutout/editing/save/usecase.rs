@@ -30,7 +30,7 @@ impl SaveUseCase {
         let segmented_image = self.segment_service.resegment(session_id)?;
         let segmented_image_id = *segmented_image.image_id();
 
-        self.completed_service.generate_and_save(&segmented_image);
+        self.completed_service.generate_and_save(&segmented_image, save_input.background());
 
         let output = SaveOutput::new(segmented_image_id);
         Ok(output)

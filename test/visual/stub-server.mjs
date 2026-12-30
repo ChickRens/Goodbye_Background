@@ -38,6 +38,9 @@ const CUTOUT = 'assets/kiwi-example-after.webp';
 let imageSeq = 0;
 const segmented = new Set(); // 切り抜き済みの絵を返す image_id
 
+// 白い背景で保存したときに返す JPEG（8x8 の白一色）。中身ではなく、形式と拡張子の受け渡しを確かめるためのもの
+const WHITE_JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAB//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AQH//2Q==', 'base64');
+
 // 動画: 点を打ったら真ん中の楕円を残すマスクを返す（大きさは登録されたフレームに合わせる）
 const frameSize = new Map(); // job_id -> { w, h }
 
@@ -112,11 +115,15 @@ async function api(req, res, url) {
     return true;
   }
   if (m === 'POST' && p === '/save') {
-    await readBody(req);
-    return json(res, 200, { image_id: 'saved' }), true;
+    const { background } = JSON.parse((await readBody(req)).toString() || '{}');
+    return json(res, 200, { image_id: background === 'white' ? 'saved-white' : 'saved' }), true;
   }
   if (m === 'POST' && p === '/get-completed') {
-    await readBody(req);
+    const { image_id } = JSON.parse((await readBody(req)).toString() || '{}');
+    if (image_id === 'saved-white') {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(WHITE_JPEG);
+      return true;
+    }
     sendFile(res, CUTOUT);
     return true;
   }
