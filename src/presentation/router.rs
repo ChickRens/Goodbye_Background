@@ -48,8 +48,8 @@ use crate::{
 /// | `/segment` | `segment` | `{session_id, x, y, is_foreground}` | `{image_id}` |
 /// | `/undo` | `undo` | `{session_id}` | `{image_id}` |
 /// | `/redo` | `redo` | `{session_id}` | `{image_id}` |
-/// | `/save` | `save` | `{session_id}` | `{image_id}`（`/get-completed` 用） |
-/// | `/get-completed` | `get_completed_image` | `{image_id}` | `image/webp` バイナリ |
+/// | `/save` | `save` | `{session_id, background?}`（`transparent`（既定）/ `white`） | `{image_id}`（`/get-completed` 用） |
+/// | `/get-completed` | `get_completed_image` | `{image_id}` | `image/webp`（透明）/ `image/jpeg`（白）バイナリ |
 ///
 /// 動画の API は `video_routes` を参照。
 ///

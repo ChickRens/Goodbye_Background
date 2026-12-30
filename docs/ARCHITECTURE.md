@@ -47,7 +47,7 @@ axum Router (presentation/router.rs)
 | `SAM2EditingSessionRepository` | SessionId | 特徴量 + ポイント履歴 + マスク履歴 | 約16MB + 256KB×履歴数 | ✅ |
 | `EditingSessionLocks` | SessionId | `Mutex<()>`（セッション単位のロック） | 数十B | ✅ |
 | `PreviewStorageInMemory`（2系統） | ImageId | 長辺600px WebP | 数十KB | ✅ |
-| `CompletedRepositoryInMemory` | ImageId | 元サイズ WebP q95 / method 2 | 数百KB〜数MB | ✅ |
+| `CompletedRepositoryInMemory` | ImageId | 元サイズ WebP q95 / method 2（白い背景は JPEG q92） | 数百KB〜数MB | ✅ |
 
 ---
 
@@ -114,6 +114,11 @@ handler ── {session_id, x, y, is_foreground} → Point(プレビュー座標
 - `resegment`: 履歴を変えずに現在のポイントで推論し、`segment_high_quality`（resize → 境界付近だけガイデッドフィルタで平滑化 → apply）
 - `CompletedService` が元サイズのまま WebP(q95, method 2) にして保存。返した image_id で `/get-completed` から取得
 - 0 点で保存した場合は元画像をそのまま WebP 化（返す image_id は元画像と同じ）
+- リクエストの `background` が `white` のときは、WebP の代わりに背景を白で塗った JPEG(q92, 4:4:4) を同じ大きさで作る
+  （`WhiteJpegCompletedImageGenerator`）。色は `色 × α + 255 × (1 − α)`。省略時は `transparent`
+  - `/get-completed` の Content-Type は中身に合わせて `image/webp` / `image/jpeg`。フロントはこれで拡張子を決める
+  - 4 コアの開発機・release ビルドでの `/save` 全体（推論は形だけの代用モデル）: 8000x8000 で WebP 7.6 秒・2.3MB / JPEG 2.9 秒・3.6MB、
+    4000x3000 で 1.7 秒・0.6MB / 0.7 秒・0.8MB。メモリの最大値はどちらもほぼ同じ
 
 ### 4.5 `/get-preview`
 - image_id でプレビューストア（元画像用 / 切り抜き用の両方）を引いて WebP を返す

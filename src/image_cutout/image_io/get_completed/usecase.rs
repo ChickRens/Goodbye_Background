@@ -26,10 +26,10 @@ impl GetCompletedUseCase {
 
         let completed = self.completed_service.get(image_id)?;
 
-        let image = completed.into_image();
-        let (data, _, size) = image.into_data();
+        let format = completed.format();
+        let (data, _, _) = completed.into_image().into_data();
 
-        let output = GetCompletedOutput::new(data.into_image(), size.clone());
+        let output = GetCompletedOutput::new(data.into_image(), format);
 
         Ok(output)
     }

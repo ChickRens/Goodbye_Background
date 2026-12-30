@@ -139,7 +139,10 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
     縮小した元画像を `segment_fast` の `output_image` に渡す。フル解像度で処理するのは save（resegment）だけ。
     座標変換には `original_image` のサイズを使うので、2つを取り違えないこと
 12. **保存用 WebP は quality 95 / method 2**（オーナー判断: 速度とファイルサイズの中間）。
-    変えるときは `image_cutout/image/completed/generator/generator.rs` の計測表を参照
+    変えるときは `image_cutout/image/completed/generator/generator.rs` の計測表を参照。
+    **白い背景の保存は JPEG**（quality 92・色の間引きなし。`white_jpeg_generator.rs`）。`/save` の `background`
+    （`transparent` / `white`）で選び、送られてこなければ透明。どちらも元の大きさのまま。ブラウザの canvas では作らない
+    （iPhone は約 1,670 万画素までで、8000x8000 が縮む）
 13. **マイグレーションは DB ごと**: `migrations/sqlite/` と `migrations/postgres/` の両方に追加する。
     適用済みのファイルは絶対に書き換えない（sqlx のチェックサム不一致で起動しなくなる）。
     本番 DB は Google ログインのブランチ（feat/user-google-login）の平らな `migrations/` で作られたので、

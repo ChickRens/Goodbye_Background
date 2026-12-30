@@ -210,14 +210,16 @@ export async function redoEdit(sessionId) {
 
 /**
  * POST /save
- * request : { session_id }
+ * request : { session_id, background: 'transparent' | 'white' }
+ *   - transparent: 背景は透明のまま（WebP） / white: 背景を白で塗る（JPEG）。どちらも元の大きさ
+ *   - background を送らなければ transparent（更新前から開いたままのページのため、サーバー側の既定）
  * response: { image_id: string }  … フル画質版として生成された画像のID
  *
  * この image_id は編集プレビュー用の image_id とは別物（フル画質・保存専用の実体）。
  * 実体の取得は POST /get-completed で行う。
  */
-export async function saveImage(sessionId) {
-  const res = await postJson('/save', { session_id: sessionId }, LONG_TIMEOUT_MS);
+export async function saveImage(sessionId, background) {
+  const res = await postJson('/save', { session_id: sessionId, background }, LONG_TIMEOUT_MS);
   const data = await parseJsonOrThrow(res);
   return { imageId: data.image_id };
 }
@@ -225,7 +227,7 @@ export async function saveImage(sessionId) {
 /**
  * POST /get-completed
  * request : { image_id }
- * response: バイナリ（保存用フル画質画像。バックエンドは image/webp で返す）
+ * response: バイナリ（保存用フル画質画像。透明の背景は image/webp、白い背景は image/jpeg）
  *
  * image_id は /save のレスポンスで返ってきたものをそのまま渡す。
  * 本来は参照系なのでGETが自然だが、image_id をJSONボディで渡す要件が
@@ -233,7 +235,7 @@ export async function saveImage(sessionId) {
  * fetch APIの仕様上できない**（`TypeError: Request with GET/HEAD method
  * cannot have body` で落ちる）ため、ここはPOST一択。
  *
- * 戻り値の Blob は blob.type に実際の形式（image/webp 等）が入る。
+ * 戻り値の Blob は blob.type に実際の形式が入る。
  * ファイル拡張子はそれに合わせること（editor.js の triggerDownload）。
  */
 export async function getCompletedImage(imageId) {

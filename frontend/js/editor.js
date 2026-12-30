@@ -43,7 +43,7 @@ import { mountKiwi } from './kiwi.js?v=1.10.0';
  * （しないと操作のたびに画像がメモリに溜まる）。
  */
 
-// サーバーが返す形式(現状 image/webp)に合わせた拡張子。中身と拡張子を一致させる。
+// サーバーが返す形式(透明の背景 = image/webp、白い背景 = image/jpeg)に合わせた拡張子。中身と拡張子を一致させる。
 const EXTENSION_BY_MIME = {
   'image/webp': 'webp',
   'image/png': 'png',
@@ -57,6 +57,7 @@ export function initEditor({ store, elements }) {
     undoBtn,
     redoBtn,
     saveBtn,
+    saveBgEl,
     statusEl,
     kiwiEl,
     emptyHintEl,
@@ -336,10 +337,12 @@ export function initEditor({ store, elements }) {
     if (!session || session.busy) return;
 
     const fileName = session.file ? session.file.name : null;
+    // 押した時点の選択で保存する（待っている間に切り替えても、この保存は変わらない）
+    const background = saveBgEl.querySelector('input:checked').value;
     store.updateSession(localId, { busy: true, status: 'saving' });
     setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）', { wait: true });
     try {
-      const { imageId: completedImageId } = await saveImage(session.sessionId);
+      const { imageId: completedImageId } = await saveImage(session.sessionId, background);
       store.updateSession(localId, { touchedAt: Date.now() });
       setStatus('ダウンロード準備中…', { wait: true });
       const blob = await getCompletedImage(completedImageId);
