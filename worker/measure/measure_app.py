@@ -1,7 +1,8 @@
 """Modal（L4）でのコールドスタートと処理時間の計測（Task 1 の使い捨て）。
 
-本番と同じ部品（worker/cutout/ の video_io・tracker・models・compositor）で、
+本番と同じ部品（worker/cutout/ の video_io・tracker・models と、工程を重ねて進める pipeline.rendered_frames）で、
 デコード → 推論 → 合成 + ロゴ → エンコード を 1 本通し、工程ごとの時間を返す。
+本番との違いは、送受信（R2）とサーバーへの通知をしないことだけ（2026-12-30 までは、縁を縮める処理と塊を消す処理も抜けていた）。
 使い方は同じフォルダの README.md を参照。
 
     modal run worker/measure/measure_app.py::main --video C:\\path\\to\\clip.mov --x 0.5 --y 0.5 --image slim
@@ -157,8 +158,9 @@ class _Measure:
         """1 本処理して工程ごとの時間（ミリ秒のリスト）と出力 mp4 を返す。points の label は 1=前景 / 0=背景。"""
         import tempfile
 
-        from cutout.compositor import LogoBadge, alpha_from_logits, composite
+        from cutout.compositor import LogoBadge
         from cutout.contract import NormalizedPoint
+        from cutout.pipeline import rendered_frames
         from cutout.tracker import Sam2VideoTracker
         from cutout.tracker_variants import VariantTracker
         from cutout.video_io import MAX_FRAMES, FrameReader, Mp4Writer, output_geometry, probe
@@ -185,39 +187,21 @@ class _Measure:
             else:
                 tracker = VariantTracker(self.sessions, self.constants, total, self.policy)
 
-            decode, track, comp, write = [], [], [], []
+            times_ms: dict[str, list[float]] = {}
+            write = []
             frames = lost = 0
-            first_present = None
-            with FrameReader(src, start_ms, end_ms, width, height, fps, info.is_hdr) as reader, Mp4Writer(
-                out, width, height, fps, src if info.has_audio else None, start_ms, end_ms
-            ) as writer:
-                while True:
-                    t = time.perf_counter()
-                    try:
-                        frame = next(reader)
-                    except StopIteration:
-                        break
-                    decode.append((time.perf_counter() - t) * 1000)
-
-                    t = time.perf_counter()
-                    result = tracker.process(frame, pts if frames == 0 else None)
-                    track.append((time.perf_counter() - t) * 1000)
-                    if frames == 0:
-                        first_present = result.object_present  # 本番ならここで subject_not_found。計測は続ける
-
-                    t = time.perf_counter()
-                    if result.object_present:
-                        composed = composite(frame, alpha_from_logits(result.high_res_logits, width, height), background)
-                    else:
-                        lost += 1
-                        composed = composite(frame, None, background)
-                    composed = logo.apply(composed)
-                    comp.append((time.perf_counter() - t) * 1000)
-
+            # 1 枚目の点に被写体がいなければ、本番と同じく subject_not_found で失敗する（点の位置を直して測り直す）
+            with (
+                FrameReader(src, start_ms, end_ms, width, height, fps, info.is_hdr) as reader,
+                Mp4Writer(out, width, height, fps, src if info.has_audio else None, start_ms, end_ms) as writer,
+                rendered_frames(reader, tracker, {0: pts}, background, logo, times_ms) as rendered,
+            ):
+                for composed, object_present in rendered:
                     t = time.perf_counter()
                     writer.write(composed)
                     write.append((time.perf_counter() - t) * 1000)
                     frames += 1
+                    lost += not object_present
                 t = time.perf_counter()
                 writer.close()
                 encode_finish_ms = (time.perf_counter() - t) * 1000
@@ -240,8 +224,7 @@ class _Measure:
             "output": {"width": width, "height": height, "fps": fps, "expected_frames": total},
             "frames": frames,
             "lost_frames": lost,
-            "first_frame_object_present": first_present,
-            "raw_ms": {"decode": decode, "track": track, "composite": comp, "encode_write": write},
+            "raw_ms": {**times_ms, "encode_write": write},
             "encode_finish_ms": encode_finish_ms,
             "zscale_available": self.zscale,
             "ffmpeg_version": self.ffmpeg_version,

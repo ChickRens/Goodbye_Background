@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from measure.measure_stats import (
@@ -44,6 +45,7 @@ def _run(index, cold, wall_s, total_s, model_load_s):
             "lost_frames": 2,
             "stages_ms": {
                 "decode": summarize_ms([5.0]),
+                "encode": summarize_ms([20.0]),
                 "track": summarize_ms([40.0, 60.0]),
                 "composite": summarize_ms([8.0]),
                 "encode_write": summarize_ms([3.0]),
@@ -210,3 +212,27 @@ def test_parse_points_multiple_and_exclude():
 def test_parse_points_rejects_bad_input(bad):
     with pytest.raises(ValueError):
         parse_points(bad)
+
+
+def test_report_shows_every_stage_of_the_overlapped_pipeline():
+    """計測は本番と同じ rendered_frames を使い、画像エンコードと追跡を分けて出す。1 枚あたりの時間は足し算にならない。"""
+    from cutout import pipeline
+    from measure.measure_stats import _STAGE_LABELS
+
+    assert [k for k, _ in _STAGE_LABELS] == ["decode", "encode", "track", "composite", "encode_write"]
+
+    class Tracker:
+        def encode(self, frame):
+            return frame
+
+        def track(self, encoded, points):
+            from cutout.tracker import FrameResult
+
+            return FrameResult(np.full((64, 64), 10.0, np.float32), True)
+
+    times: dict = {}
+    frames = [np.zeros((32, 32, 3), np.uint8)] * 4
+    with pipeline.rendered_frames(frames, Tracker(), {0: []}, (0, 255, 0), None, times) as rendered:
+        assert len(list(rendered)) == 4
+    # エンコード書込だけは rendered_frames の外（計測側）で測る
+    assert {k: len(v) for k, v in times.items()} == {k: 4 for k, _ in _STAGE_LABELS if k != "encode_write"}

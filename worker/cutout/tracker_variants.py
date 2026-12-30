@@ -33,9 +33,9 @@ import cv2
 import numpy as np
 
 from cutout.contract import NormalizedPoint
-from cutout.memory import COND_ROW, MAX_PTRS, MEM_FRAMES, MemoryEntry, pointer_pos_tokens, pointer_tokens
+from cutout.memory import COND_ROW, MAX_PTRS, MEM_FRAMES, MemoryEntry, MemoryInput
 from cutout.prompt_decode import decode_points, decode_tracking
-from cutout.tracker import DEFAULT_IMAGE_SIZE, FrameResult, Sam2Sessions, chw_to_tokens, to_pixel_values
+from cutout.tracker import DEFAULT_IMAGE_SIZE, EncodedFrame, FrameResult, Sam2Sessions, encode_frame, input_dtype
 
 Policy = Literal["sam2", "dam4sam", "samurai"]
 POLICIES: tuple[Policy, ...] = ("sam2", "dam4sam", "samurai")
@@ -186,6 +186,7 @@ class VariantTracker:
         self._std = constants["image_std"]
         self._size = int(constants.get("image_size", DEFAULT_IMAGE_SIZE))
         self._tpos = np.asarray(constants["memory_temporal_positional_encoding"], np.float32).reshape(MEM_FRAMES, 64)
+        self._memory_input: MemoryInput | None = None  # 最初に使うときに作る（sessions の入力の型が要る）
         self._total = total_frames
         self._t = 0
         self._hist: dict[int, _Frame] = {}
@@ -378,6 +379,14 @@ class VariantTracker:
     # ---- 1 フレーム ----
 
     def process(self, frame_rgb: np.ndarray, points: list[NormalizedPoint] | None) -> FrameResult:
+        return self.track(self.encode(frame_rgb), points)
+
+    def encode(self, frame_rgb: np.ndarray) -> EncodedFrame:
+        """画像エンコーダだけを通す。状態を変えないので、前のフレームの track と同時に別のスレッドで呼んでよい。"""
+        return encode_frame(self._s, frame_rgb, self._mean, self._std, self._size)
+
+    def track(self, enc: EncodedFrame, points: list[NormalizedPoint] | None) -> FrameResult:
+        """encode の結果をフレームの順に渡す。"""
         t = self._t
         first = t == 0
         if first and not points:
@@ -385,11 +394,10 @@ class VariantTracker:
         # 点のあるフレームは、1 枚目と同じく記憶を使わず点だけで切り抜く（= プレビューと同じ計算）
         init = first or points is not None
         S = self._size
-        enc = self._s.vision_encoder.run(pixel_values=to_pixel_values(frame_rgb, self._mean, self._std, S))
         dam = None
         if init:
             # 点は 1 点ずつ前回のマスクを渡して積み上げる（cutout.prompt_decode。プレビューと同じ計算）
-            dec = decode_points(self._s.mask_decoder, enc["feats0"], enc["feats1"], enc["feats2_no_mem"], points, S)
+            dec = decode_points(self._s.mask_decoder, enc.feats0, enc.feats1, enc.feats2_no_mem, points, S)
         else:
             if self._policy == "dam4sam":
                 blocks, selected, unselected = self._blocks_dam4sam(t)
@@ -398,20 +406,18 @@ class VariantTracker:
                 blocks = self._blocks_samurai(t)
             else:
                 blocks = self._blocks_sam2(t)
-            entries = [(self._hist[f].entry, row) for f, row in blocks]
-            mem = np.concatenate([e.tokens.reshape(-1, 64) for e, _ in entries])
-            pos = np.concatenate([e.pos.reshape(-1, 64) + self._tpos[row][None] for e, row in entries])
             ptrs, diffs = self._pointers(t, dam)
             ppos = self._s.pointer_tpos.run(normalized_diffs=diffs)["pointer_pos"]
-            mem = np.concatenate([mem, pointer_tokens(ptrs)])
-            pos = np.concatenate([pos, pointer_pos_tokens(ppos)])
+            if self._memory_input is None:
+                self._memory_input = MemoryInput(self._tpos, input_dtype(self._s.memory_attention, "memory"))
+            mem, pos = self._memory_input([(self._hist[f].entry, row) for f, row in blocks], ptrs, ppos)
             feats_cond = self._s.memory_attention.run(
-                current_vision_features=chw_to_tokens(enc["feats2"]),
-                current_vision_position_embeddings=chw_to_tokens(enc["vision_pos_embed"]),
-                memory=mem[:, None, :],
-                memory_pos=pos[:, None, :],
+                current_vision_features=enc.feats2_tokens,
+                current_vision_position_embeddings=enc.pos_tokens,
+                memory=mem,
+                memory_pos=pos,
             )["conditioned_feats"]
-            dec = decode_tracking(self._s.mask_decoder, enc["feats0"], enc["feats1"], feats_cond)
+            dec = decode_tracking(self._s.mask_decoder, enc.feats0, enc.feats1, feats_cond)
         score = float(np.asarray(dec["object_score_logits"]).reshape(-1)[0])
         cand_all = np.asarray(dec[CANDIDATE_OUTPUTS[0]], np.float32).reshape(4, *dec[CANDIDATE_OUTPUTS[0]].shape[-2:])
         ious_all = np.asarray(dec[CANDIDATE_OUTPUTS[1]], np.float32).reshape(4)
@@ -427,7 +433,7 @@ class VariantTracker:
         else:
             high = np.full((S, S), NO_OBJ_LOGIT, np.float32)
         me = self._s.memory_encoder.run(
-            feats2=enc["feats2"], high_res_mask=high[None, None],
+            feats2=enc.feats2, high_res_mask=high[None, None],
             object_score_logits=[[score]], binarize=1 if init else 0,
         )
         n_pixels = int((high > 0).sum())

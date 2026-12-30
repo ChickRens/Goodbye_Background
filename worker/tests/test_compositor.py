@@ -111,3 +111,32 @@ def test_shrink_edge_keeps_empty_and_full():
     assert shrink_edge(np.zeros((20, 20), np.float32)).max() == 0.0
     full = shrink_edge(np.ones((20, 20), np.float32))
     assert full.min() == 1.0 and full.dtype == np.float32
+
+
+def test_composite_is_bit_identical_to_the_plain_formula():
+    """不透明・透明の画素は計算せずに写すだけにした。全画素を float32 で計算した結果と 1 ビットも違わないこと。"""
+    rng = np.random.default_rng(0)
+    frame = rng.integers(0, 256, (120, 90, 3), np.uint8)
+    alpha = rng.random((120, 90)).astype(np.float32)
+    alpha[:40] = 0.0
+    alpha[40:80] = 1.0
+    alpha[0, :3] = [1e-30, np.nextafter(np.float32(1), np.float32(0)), 0.5]
+    bg = (0, 255, 17)
+    a = alpha[..., None]
+    plain = np.clip(np.rint(frame.astype(np.float32) * a + np.float32(bg) * (1.0 - a)), 0, 255).astype(np.uint8)
+    before = frame.copy()
+    assert np.array_equal(composite(frame, alpha, bg), plain)
+    assert np.array_equal(frame, before)
+
+
+def test_composite_does_not_compute_opaque_and_clear_pixels(monkeypatch):
+    """計算するのは半透明の画素だけ（普通の 1 枚では縁の 1〜2 画素）。"""
+    import cutout.compositor as compositor
+
+    sizes, real = [], np.rint
+    monkeypatch.setattr(compositor.np, "rint", lambda x: sizes.append(x.size) or real(x))
+    alpha = np.zeros((100, 100), np.float32)
+    alpha[:, 50:] = 1.0
+    alpha[:, 50] = 0.5
+    composite(np.zeros((100, 100, 3), np.uint8), alpha, (0, 255, 0))
+    assert sizes == [100 * 3]

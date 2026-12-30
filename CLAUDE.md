@@ -182,6 +182,10 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
     仕様 `docs/superpowers/specs/2026-11-12-video-upload-trim-design.md`）。**サーバー・ワーカーが受け取る時刻（`range_ms`・
     `time_ms`）は切り出した動画の時刻**で、元の動画の時刻から整数の `offsetMs` を引いたもの。サーバーは元の動画の時刻を知らない
     （知る必要もない）。切り出せない形（断片化 MP4 など）のときは元のファイルを丸ごと送り、時刻もそのまま
+19. **ワーカーは工程を別々のスレッドで重ねて進める**（`worker/cutout/pipeline.py` の `rendered_frames` と `stages.py`）。
+    読み込み → 画像エンコード（`tracker.encode`。前後のフレームに依存しない）→ 追跡（`tracker.track`。フレームの順）→ 合成 → 書き出し。
+    `encode` でトラッカーの状態を変えないこと。例外は「そのフレームの番」で出るので、失敗コードは 1 列に並べたときと同じ。
+    進捗の通知は `BackgroundNotifier` で裏から送る（フレームの処理から直接 HTTP を待たない）
 
 ## 既知の問題（修正タスクの候補。詳細と根拠は docs/ARCHITECTURE.md）
 

@@ -83,9 +83,13 @@ def composite(
     bg[:] = np.array(background_rgb, np.uint8)
     if alpha is None:
         return bg
-    a = alpha.astype(np.float32)[..., None]
-    out = frame_rgb.astype(np.float32) * a + bg.astype(np.float32) * (1.0 - a)
-    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+    # 不透明（1）は元の画素、透明（0）は背景色そのもの。計算が要るのは縁の半透明の画素だけ（全画素を計算すると約 16ms）
+    out = cv2.copyTo(frame_rgb, (alpha >= 1.0).astype(np.uint8), bg)
+    edge = (alpha > 0.0) & (alpha < 1.0)
+    a = alpha[edge].astype(np.float32)[:, None]
+    mixed = frame_rgb[edge].astype(np.float32) * a + np.array(background_rgb, np.float32) * (1.0 - a)
+    out[edge] = np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
+    return out
 
 
 class LogoBadge:
