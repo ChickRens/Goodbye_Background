@@ -10,7 +10,9 @@
 //! 5. `mask_applier`: clamp(ロジット × 255) を元画像のアルファチャンネルに書き込む
 //!    （= ロジット 0 付近の狭い帯以外は完全に透明 / 不透明。sigmoid は掛けないこと）
 
+pub mod box_filter;
 pub mod error;
+pub mod foreground_colors;
 pub mod mask_applier;
 pub mod mask_resizer;
 pub mod mask_smoother;
@@ -20,3 +22,4 @@ pub mod segment_service;
 pub mod segmented_image;
 pub mod segmenter;
 pub mod segmenter_sam2;
+pub mod small_guide;

@@ -1,171 +1,280 @@
-//! ガイデッドフィルタ（He et al. 2010）によるマスクのエッジ平滑化。`/save`（高品質版）でのみ使う。
+//! マスクの縁を元画像の輪郭に沿わせる（カラーのガイデッドフィルタ。He et al. 2010 / Fast Guided Filter 2015）。
 //!
-//! 目的: 256x256 から拡大したマスクはエッジがぼやける/ガタつくので、元画像の輝度エッジに
-//! 沿うように補正する（髪の毛などの境界がきれいになる）。
+//! SAM2 のマスクは 256x256 しかないので、拡大した縁は写真の輪郭から数画素〜十数画素ずれ、髪や毛は丸ごと落ちる。
+//! そこで縁の近くだけ、「色が被写体側に近いか、背景側に近いか」でアルファを決め直す。
 //!
-//! アルゴリズム（各ピクセルの周囲 (2r+1)^2 の窓で）:
-//! - I = ガイド画像（元画像のグレースケール 0〜1）, p = 入力マスク
-//! - a = cov(I, p) / (var(I) + eps), b = mean(p) - a * mean(I)
-//! - 出力 = a * I + b
-//! - 窓内の平均は積分画像（summed-area table）で O(1) に計算する
+//! 計算（縮小版の各画素の周囲、半径 = マスク `RADIUS_CELLS` マス分の窓で。窓を狭めながら 3 回繰り返す）:
+//! - p = clamp(ロジット, 0, 1), I = 写真の RGB
+//! - a = (Σ + eps·E)^-1 cov(I, p), b = mean(p) - a・mean(I)  … 窓の中で p を色の一次式で近似する
+//! - R = 近似が p の散らばりをどれだけ説明できたか（決定係数。0〜1）
+//! - a・b・R を元の大きさに補間し、q = a・I + b を **元の解像度の色** で計算する（だから細い毛も残る）
+//! - 出力 = R に応じて q と p を混ぜたもの（0〜1 のアルファ）
 //!
-//! パラメータ: radius = 16, eps = 0.1（ハードコード）。
+//! R で混ぜるのが「もや」を出さないための要。前景と背景の色が似ていて手がかりが無い所では R が 0 に近くなり、
+//! 元のマスクの縁がそのまま残る。縁から離れた所は p が一定（散らばり 0）なので R = 0 になり、何も変わらない。
 //!
-//! 入力はロジット（sigmoid 前）のまま渡す。
+//! 以前の版（輝度だけ・半径 16px 固定・eps 0.1・「ロジットが 0.5 から遠いほど元の値を残す」）は、フィルタ無しと
+//! ほとんど同じ結果だった。正解のアルファがある写真での比較は `docs/ARCHITECTURE.md` §8 の 18 を参照。
 //!
-//! 最後に「元のマスク値が 0.5 から遠いほど元の値を残す」ブレンドをしている（`confidence`）。
-//! ロジットは絶対値が大きいので、境界から離れた画素では confidence が巨大になって元のロジットが残り、
-//! `mask_applier` の clamp で完全に透明 / 不透明になる。ガイデッドフィルタが効くのは
-//! ロジットがおおよそ -1.5〜2.5 の **境界付近の帯だけ**。結果として「境界だけ元画像のエッジに沿わせる」
-//! 動きになっている。0〜1 の確率を入れるとこのブレンドが効かなくなり、半径 16px の範囲が
-//! まとめてぼけて「もや」になるので、確率に変換してから渡さないこと。
-//!
-//! 注意: 4 枚の積分画像（f32 × (H+1)(W+1)）を作るので、8000x8000 だと一時的に約1GBを使う。
-//! また積分画像を f32 で累積しているため、大きな画像では精度が落ちる。
+//! 入力はロジットのまま渡す（sigmoid を掛けない）。
 
 use ndarray::{Array4, ArrayView4};
-use rayon::{
-    iter::{IndexedParallelIterator, ParallelIterator},
-    slice::{ParallelSlice, ParallelSliceMut},
+use rayon::prelude::*;
+
+use crate::image_cutout::{
+    editing::segmenter::{
+        box_filter::{box_mean, box_mean_planes},
+        small_guide::{SmallSize, Upsampler, shrink_plane, shrink_rgb},
+    },
+    image::image::image::Image,
 };
 
-use crate::image_cutout::image::image::image::Image;
+/// 窓の半径（マスクの何マス分か）。大きいほど長い毛や大きなずれを直せるが、背景の似た色も拾いやすくなる。
+/// 広い窓で縁を写真の輪郭へ寄せ、窓を狭めながら合わせ直す（1 回だけだと、ずれが半分ほど残る）。
+const RADIUS_CELLS: [f32; 3] = [4.0, 3.0, 2.0];
+/// 色の散らばりがこの値（標準偏差で約 2.5/255）より小さい所では、色の違いを手がかりにしない。
+const EPS: f32 = 1e-4;
+/// 決定係数がこれ以下なら元のマスクだけ、`FULL_FIT` 以上なら写真に合わせた値だけを使う。
+const NO_FIT: f32 = 0.3;
+const FULL_FIT: f32 = 0.7;
+/// 一次式の近似は 0 と 1 に届ききらないので、両端をこの幅だけ切り落として伸ばす。残すと薄い「もや」になる。
+const TRIM: f32 = 0.1;
 
 pub struct SAM2MaskSmoother;
 
 impl SAM2MaskSmoother {
+    /// ロジットのマスク（`original_image` と同じ大きさ）→ 0〜1 のアルファ。
     pub fn smoothing(mask: ArrayView4<f32>, original_image: &Image) -> Array4<f32> {
-        let radius = 16usize;
+        let (_, _, height, width) = mask.dim();
+        assert_eq!(height, original_image.image_size().height() as usize);
+        assert_eq!(width, original_image.image_size().width() as usize);
 
-        assert_eq!(mask.shape()[0], 1);
-        assert_eq!(mask.shape()[1], 1);
+        let logits = mask.as_slice().expect("Mask must be contiguous");
+        let rgba = original_image.image_data().image();
 
-        let height = mask.shape()[2];
-        let width = mask.shape()[3];
-
-        assert_eq!(height as u16, original_image.image_size().height());
-        assert_eq!(width as u16, original_image.image_size().width());
-
-        let mask_2d = mask.slice(ndarray::s![0, 0, .., ..]);
-        let mask_slice = mask_2d.as_slice().expect("Mask must be contiguous");
-
-        let guide = Self::build_guidance_image(original_image);
-        let mask_values = mask_slice.to_vec();
-
-        // 4 枚の積分画像はそれぞれ独立なので並列に作る（1枚の作成自体は逐次処理しかできない）。
-        let mask_times_guide: Vec<f32> = mask_values
-            .iter()
-            .zip(guide.iter())
-            .map(|(mask_value, guide_value)| mask_value * guide_value)
-            .collect();
-        let guide_squared: Vec<f32> = guide.iter().map(|value| value * value).collect();
-        let ((integral_i, integral_p), (integral_ip, integral_i2)) = rayon::join(
-            || {
-                rayon::join(
-                    || Self::build_integral(&guide, height, width),
-                    || Self::build_integral(&mask_values, height, width),
-                )
-            },
-            || {
-                rayon::join(
-                    || Self::build_integral(&mask_times_guide, height, width),
-                    || Self::build_integral(&guide_squared, height, width),
-                )
-            },
-        );
-
-        let eps = 1e-1f32;
         let mut output = Array4::<f32>::zeros((1, 1, height, width));
-        let output_slice = output.as_slice_mut().unwrap();
+        let alpha = output.as_slice_mut().expect("Output must be contiguous");
+        alpha
+            .par_iter_mut()
+            .zip(logits.par_iter())
+            .for_each(|(alpha, logit)| *alpha = logit.clamp(0.0, 1.0));
 
-        output_slice
-            .par_chunks_exact_mut(width)
-            .enumerate()
-            .for_each(|(y, row)| {
-                let y0 = y.saturating_sub(radius);
-                let y1 = (y + radius).min(height - 1);
-
-                for x in 0..width {
-                    let x0 = x.saturating_sub(radius);
-                    let x1 = (x + radius).min(width - 1);
-
-                    let area = ((x1 - x0 + 1) * (y1 - y0 + 1)) as f32;
-
-                    let mean_i = Self::rect_sum(&integral_i, width, x0, y0, x1, y1) / area;
-                    let mean_p = Self::rect_sum(&integral_p, width, x0, y0, x1, y1) / area;
-                    let mean_ip = Self::rect_sum(&integral_ip, width, x0, y0, x1, y1) / area;
-                    let mean_i2 = Self::rect_sum(&integral_i2, width, x0, y0, x1, y1) / area;
-
-                    let var_i = mean_i2 - mean_i * mean_i;
-                    let cov_ip = mean_ip - mean_i * mean_p;
-
-                    let a = cov_ip / (var_i + eps);
-
-                    let b = mean_p - a * mean_i;
-                    let guide_index = y * width + x;
-
-                    let filtered = (a * guide[guide_index] + b).clamp(0.0, 1.0);
-
-                    let original_p = mask_values[guide_index];
-                    let confidence = ((original_p - 0.5).abs() * 0.5).powi(20);
-
-                    row[x] = filtered * (1.0 - confidence) + original_p * confidence;
-                }
-            });
+        let small = SmallSize::for_image(width, height);
+        let rgb = shrink_rgb(rgba, width, height, small);
+        let upsampler = Upsampler::new(small, width, height);
+        for radius_cells in RADIUS_CELLS {
+            let small_alpha = shrink_plane(alpha, width, height, small);
+            let model =
+                LocalColorModel::fit(&rgb, &small_alpha, small, small.cells_to_pixels(radius_cells));
+            Self::follow_colors(alpha, rgba, width, &model, &upsampler);
+        }
 
         output
     }
 
-    /// 元画像 RGBA → 輝度（ITU-R BT.601 の係数）0〜1 のグレースケール。
-    fn build_guidance_image(original_image: &Image) -> Vec<f32> {
-        // 元データを借用して並列に変換する（以前は RgbaImage を作るために画像全体を clone していた）。
-        original_image
-            .image_data()
-            .image()
-            .par_chunks_exact(4)
-            .map(|pixel| {
-                let r = pixel[0] as f32 / 255.0;
-                let g = pixel[1] as f32 / 255.0;
-                let b = pixel[2] as f32 / 255.0;
+    /// 縁の近くのアルファを、その画素の色から計算し直した値に寄せる。
+    fn follow_colors(
+        alpha: &mut [f32],
+        rgba: &[u8],
+        width: usize,
+        model: &LocalColorModel,
+        upsampler: &Upsampler,
+    ) {
+        alpha.par_chunks_exact_mut(width).enumerate().for_each(|(y, row)| {
+            let sampler = upsampler.row(y);
+            for (x, alpha) in row.iter_mut().enumerate() {
+                let fit = ((sampler.at(&model.fit, x) - NO_FIT) / (FULL_FIT - NO_FIT)).clamp(0.0, 1.0);
+                if fit == 0.0 {
+                    continue;
+                }
+                let pixel = &rgba[(y * width + x) * 4..][..3];
+                let mut from_color = sampler.at(&model.offset, x);
+                for (slope, value) in model.slope.iter().zip(pixel) {
+                    from_color += sampler.at(slope, x) * *value as f32 / 255.0;
+                }
+                let from_color = ((from_color - TRIM) / (1.0 - 2.0 * TRIM)).clamp(0.0, 1.0);
+                *alpha = from_color * fit + *alpha * (1.0 - fit);
+            }
+        });
+    }
+}
 
-                0.299 * r + 0.587 * g + 0.114 * b
-            })
-            .collect()
+/// 窓ごとの一次式 `alpha ≈ slope・RGB + offset` と、その当てはまり（決定係数）。大きさは縮小版。
+struct LocalColorModel {
+    slope: [Vec<f32>; 3],
+    offset: Vec<f32>,
+    fit: Vec<f32>,
+}
+
+impl LocalColorModel {
+    fn fit(rgb: &[Vec<f32>; 3], alpha: &[f32], small: SmallSize, radius: usize) -> Self {
+        let [r, g, b] = rgb;
+        let product = |left: &[f32], right: &[f32]| -> Vec<f32> {
+            left.iter().zip(right).map(|(left, right)| left * right).collect()
+        };
+
+        let means = box_mean_planes(
+            &[
+                r.clone(), g.clone(), b.clone(), alpha.to_vec(),
+                product(r, alpha), product(g, alpha), product(b, alpha), product(alpha, alpha),
+                product(r, r), product(r, g), product(r, b), product(g, g), product(g, b), product(b, b),
+            ],
+            small.width,
+            small.height,
+            radius,
+        );
+
+        let local: Vec<[f32; 5]> = (0..alpha.len())
+            .into_par_iter()
+            .map(|i| Self::fit_window(std::array::from_fn(|plane| means[plane][i])))
+            .collect();
+
+        // 1 画素は複数の窓に入るので、その窓すべての式を平均する（ガイデッドフィルタの 2 段目）。
+        let smooth = |plane: usize| {
+            let values: Vec<f32> = local.iter().map(|window| window[plane]).collect();
+            box_mean(&values, small.width, small.height, radius)
+        };
+        let mut planes: Vec<Vec<f32>> = (0..5usize).into_par_iter().map(smooth).collect();
+        let fit = planes.pop().expect("5 planes");
+        let offset = planes.pop().expect("5 planes");
+        let slope = planes.try_into().expect("3 slopes");
+        Self { slope, offset, fit }
     }
 
-    /// 積分画像を作る。サイズは (H+1) x (W+1) で、先頭行・先頭列は 0（境界処理を省くため）。
-    fn build_integral(values: &[f32], height: usize, width: usize) -> Vec<f32> {
-        let stride = width + 1;
-        let mut integral = vec![0.0; (height + 1) * stride];
+    /// 窓の平均値から [slope R, G, B, offset, 決定係数] を求める。
+    fn fit_window(mean: [f32; 14]) -> [f32; 5] {
+        let [r, g, b, p, rp, gp, bp, pp, rr, rg, rb, gg, gb, bb] = mean;
 
-        for y in 0..height {
-            for x in 0..width {
-                let index = (y + 1) * stride + (x + 1);
-                let value = values[y * width + x];
-
-                integral[index] =
-                    value + integral[(y + 1) * stride + x] + integral[y * stride + (x + 1)]
-                        - integral[y * stride + x];
-            }
+        let alpha_variance = pp - p * p;
+        // 窓の中のマスクが一定（= 縁から離れている）。元のマスクを使うので式は要らない。
+        if alpha_variance < 1e-5 {
+            return [0.0, 0.0, 0.0, p, 0.0];
         }
 
-        integral
+        let covariance = [rp - r * p, gp - g * p, bp - b * p];
+        // 色の共分散行列（対称）+ eps
+        let (m00, m01, m02) = (rr - r * r + EPS, rg - r * g, rb - r * b);
+        let (m11, m12, m22) = (gg - g * g + EPS, gb - g * b, bb - b * b + EPS);
+        // 余因子行列 / 行列式 = 逆行列
+        let (c00, c01, c02) = (m11 * m22 - m12 * m12, m02 * m12 - m01 * m22, m01 * m12 - m02 * m11);
+        let (c11, c12, c22) = (m00 * m22 - m02 * m02, m01 * m02 - m00 * m12, m00 * m11 - m01 * m01);
+        let determinant = m00 * c00 + m01 * c01 + m02 * c02;
+        let [x, y, z] = covariance;
+        let slope = [
+            (c00 * x + c01 * y + c02 * z) / determinant,
+            (c01 * x + c11 * y + c12 * z) / determinant,
+            (c02 * x + c12 * y + c22 * z) / determinant,
+        ];
+
+        let explained = slope[0] * x + slope[1] * y + slope[2] * z;
+        let fit = (explained / (alpha_variance + 1e-4)).clamp(0.0, 1.0);
+        let offset = p - slope[0] * r - slope[1] * g - slope[2] * b;
+        [slope[0], slope[1], slope[2], offset, fit]
+    }
+}
+
+#[cfg(test)]
+mod mask_smoother_test {
+    use ndarray::Array4;
+
+    use super::SAM2MaskSmoother;
+    use crate::image_cutout::image::image::{
+        id::ImageId, image::Image, raw_data::ImageData, size::ImageSize,
+    };
+
+    const HEIGHT: usize = 200;
+    const WIDTH: usize = 512;
+
+    fn image_from(color_at: impl Fn(usize, usize) -> [u8; 3]) -> Image {
+        let mut pixels = Vec::with_capacity(HEIGHT * WIDTH * 4);
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let [r, g, b] = color_at(y, x);
+                pixels.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        let size = ImageSize::new(HEIGHT as u16, WIDTH as u16).unwrap();
+        Image::new(ImageData::new(pixels), ImageId::new(), size)
     }
 
-    /// 積分画像から矩形 [x0..=x1] x [y0..=y1] の総和を O(1) で求める。
-    const fn rect_sum(
-        integral: &[f32],
-        width: usize,
-        x0: usize,
-        y0: usize,
-        x1: usize,
-        y1: usize,
-    ) -> f32 {
-        let stride = width + 1;
+    /// 左側が前景で、x = `boundary` でロジットが 0 をまたぐマスク（1 画素あたり 2 ずつ変わる）。
+    fn left_side_mask(boundary: f32) -> Array4<f32> {
+        Array4::from_shape_fn((1, 1, HEIGHT, WIDTH), |(_, _, _, x)| {
+            ((boundary - x as f32) * 2.0).clamp(-20.0, 20.0)
+        })
+    }
 
-        integral[(y1 + 1) * stride + (x1 + 1)]
-            - integral[(y1 + 1) * stride + x0]
-            - integral[y0 * stride + (x1 + 1)]
-            + integral[y0 * stride + x0]
+    const HAIR: [u8; 3] = [60, 40, 30];
+    const SKY: [u8; 3] = [150, 200, 250];
+
+    // マスクの境界が写真の輪郭から 1 マス（この大きさでは 2 画素）ずれていても、写真の輪郭の位置で切り替わること。
+    #[test]
+    fn moves_the_boundary_to_the_edge_in_the_photo() {
+        let image = image_from(|_, x| if x < 256 { HAIR } else { SKY });
+
+        for mask_boundary in [254.0, 258.0] {
+            let alpha = SAM2MaskSmoother::smoothing(left_side_mask(mask_boundary).view(), &image);
+
+            assert!(alpha[[0, 0, 100, 254]] > 0.8, "境界 {mask_boundary}: 輪郭の内側が欠けている");
+            assert!(alpha[[0, 0, 100, 257]] < 0.1, "境界 {mask_boundary}: 輪郭の外側に背景が残っている");
+        }
+    }
+
+    // マスクからはみ出した細い毛束を拾い、毛束の間の背景は拾わないこと。
+    #[test]
+    fn keeps_thin_strands_outside_the_mask() {
+        // x < 256 は体。そこから 4 画素だけ、8 画素おきに太さ 2 画素の毛が伸びる。
+        let image = image_from(|y, x| if x < 256 || (x < 260 && y % 8 < 2) { HAIR } else { SKY });
+
+        let alpha = SAM2MaskSmoother::smoothing(left_side_mask(256.0).view(), &image);
+
+        assert!(alpha[[0, 0, 96, 258]] > 0.7, "毛が消えている: {}", alpha[[0, 0, 96, 258]]);
+        assert!(alpha[[0, 0, 100, 258]] < 0.1, "毛の間に背景が残っている: {}", alpha[[0, 0, 100, 258]]);
+    }
+
+    // 写真に手がかりが無い（前景と背景が同じ色）所では、元のマスクの境界をそのまま使うこと。
+    // ここでぼかすと被写体の周りに「もや」が出る。
+    #[test]
+    fn keeps_the_mask_boundary_where_the_photo_has_no_edge() {
+        let image = image_from(|_, _| [128, 128, 128]);
+        let mask = left_side_mask(256.0);
+
+        let alpha = SAM2MaskSmoother::smoothing(mask.view(), &image);
+
+        for x in 0..WIDTH {
+            let expected = mask[[0, 0, 100, x]].clamp(0.0, 1.0);
+            assert!((alpha[[0, 0, 100, x]] - expected).abs() < 0.01, "x = {x}");
+        }
+    }
+
+    // 被写体と同じ色の物が離れた所にあっても拾わず、被写体の内側に背景色があっても穴を開けないこと。
+    #[test]
+    fn changes_nothing_far_from_the_mask_boundary() {
+        let image = image_from(|_, x| match x {
+            100..110 => SKY,
+            400..420 => HAIR,
+            _ if x < 256 => HAIR,
+            _ => SKY,
+        });
+
+        let alpha = SAM2MaskSmoother::smoothing(left_side_mask(256.0).view(), &image);
+
+        assert_eq!(alpha[[0, 0, 100, 105]], 1.0);
+        assert_eq!(alpha[[0, 0, 100, 410]], 0.0);
+    }
+
+    // 極端に小さい・細長い画像でも落ちないこと。
+    #[test]
+    fn handles_tiny_and_very_thin_images() {
+        for (height, width) in [(2u16, 2u16), (2, 8000), (8000, 2)] {
+            let size = ImageSize::new(height, width).unwrap();
+            let pixels = vec![200u8; height as usize * width as usize * 4];
+            let image = Image::new(ImageData::new(pixels), ImageId::new(), size);
+            let mask = Array4::from_elem((1, 1, height as usize, width as usize), 5.0);
+
+            let alpha = SAM2MaskSmoother::smoothing(mask.view(), &image);
+
+            assert!(alpha.iter().all(|value| *value == 1.0), "{height}x{width}");
+        }
     }
 }
