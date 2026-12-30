@@ -78,8 +78,9 @@ def encode_frame(sessions: Sam2Sessions, frame_rgb: np.ndarray, mean, std, size:
         feats1=enc["feats1"].astype(input_dtype(decoder, "feats1"), copy=False),
         feats2=enc["feats2"],
         feats2_no_mem=enc["feats2_no_mem"],
-        feats2_tokens=chw_to_tokens(enc["feats2"]),
-        pos_tokens=chw_to_tokens(enc["vision_pos_embed"]),
+        # 並べ替えただけの配列はメモリ上で飛び飛びなので、ここで詰めておく（onnxruntime が追跡中に写し直すのを避ける）
+        feats2_tokens=np.ascontiguousarray(chw_to_tokens(enc["feats2"])),
+        pos_tokens=np.ascontiguousarray(chw_to_tokens(enc["vision_pos_embed"])),
     )
 
 
