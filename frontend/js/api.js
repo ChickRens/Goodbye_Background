@@ -387,8 +387,8 @@ export async function postVisit(body) {
 }
 
 /**
- * POST /track-experiment（A/B テストの記録。js/experiment.js から呼ぶ）
- * request : { experiment, variant: "a" | "b", event: "exposure" | "try_click" | "try_upload" | "own_upload" }
+ * POST /track-experiment（お試し画像の使われ方と A/B テストの記録。js/try-usage.js・js/experiment.js から呼ぶ）
+ * request : { experiment, variant: "a" | "b", event: "exposure" | "try_click" | "try_upload" | "try_save" | "own_upload" }
  *           + ヘッダー client-id（無いと記録されない。A/B は同じ人を追って数えるため）
  * response: 204（値がおかしくても 204。記録されないだけ）
  *   - postVisit と同じく keepalive を付け、失敗しても例外は投げない

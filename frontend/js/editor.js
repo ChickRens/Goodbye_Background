@@ -50,7 +50,7 @@ const EXTENSION_BY_MIME = {
   'image/jpeg': 'jpg',
 };
 
-export function initEditor({ store, elements, originals }) {
+export function initEditor({ store, elements, originals, onSaved = () => {} }) {
   const {
     canvasEl,
     modeButtons,
@@ -359,6 +359,7 @@ export function initEditor({ store, elements, originals }) {
       }
       showToast({ type: 'success', message: fileName ? `${fileName} の保存が完了しました` : '保存が完了しました' });
       triggerDownload(blob, fileName);
+      onSaved({ sample: session.sample });
     } catch (err) {
       if (localId === currentLocalId) setStatus('');
       if (err.status === 404) {

@@ -45,6 +45,7 @@ export function initStrip({
   clearSavedBtnEl,
   onSelect,
   onClear,
+  onUploaded = () => {},
   originals,
 }) {
   const thumbs = new Map(); // localId -> { item, btn, dot, del }
@@ -133,7 +134,11 @@ export function initStrip({
   // select はリロード後に、前回開いていた写真を開き直すのに使う
   return { handleFiles, select: setActive };
 
-  function handleFiles(fileList) {
+  /**
+   * sample: お試しの写真（app.js の ?try=1）なら true。写真の状態に持たせ、アップロードが成功するたびに
+   * onUploaded({ sample }) を呼ぶ（お試しと自分の写真を分けて数えるため）
+   */
+  function handleFiles(fileList, { sample = false } = {}) {
     const all = Array.from(fileList || []);
     const files = all.filter((f) => f.type.startsWith('image/'));
     // 動画が混ざっていたら、黙って無視せずに行き先を伝える（写真の画面は写真だけを扱う）
@@ -151,7 +156,7 @@ export function initStrip({
       batch.pending.add(localId);
       const thumbUrl = URL.createObjectURL(file);
 
-      store.createSession(localId, { thumbUrl, file });
+      store.createSession(localId, { thumbUrl, file, sample });
       enqueueUpload(() =>
         uploadPhoto(file)
           .then(({ sessionId, imageId, originalPending }) => {
@@ -160,6 +165,7 @@ export function initStrip({
             batch.pending.delete(localId);
             batch.succeeded.add(localId);
             maybeAutoOpen(batch);
+            onUploaded({ sample });
           })
           .catch((err) => {
             store.updateSession(localId, { status: 'error', error: err.message });

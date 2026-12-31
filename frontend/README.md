@@ -37,6 +37,7 @@ js/
   id.js        UI用ローカルIDの生成（リロードで消えてよい、画面内の区別用）
   client-id.js ユーザー識別用 client-id（UUID）の発行と保持（リロードしても不変）
   photo-upload.js  写真のアップロード（大きな写真は縮小版を先に送り、元の写真を裏で送る。後述）
+  try-usage.js お試し画像がどのくらい使われたかの記録（POST /track-experiment。docs/ab-tests.md）
   strip.js     上部の小さい画像ストリップ（アップロード受付・選択切り替え）
   editor.js    単一の大きな編集画面（ポイント編集・undo/redo・保存）
   canvas.js    canvas描画（画像・市松模様・ポイントマーカー）

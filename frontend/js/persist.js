@@ -125,6 +125,7 @@ function toRecord(session, order) {
     points: session.points,
     redoStack: session.redoStack,
     originalPending: session.originalPending,
+    sample: session.sample,
     // 保存中・アップロード中に閉じられた場合は、次に開いたとき送り直し/やり直しができる状態に戻す
     status: session.status === 'saving' ? 'ready' : session.status,
     touchedAt: session.touchedAt || null,

@@ -9,9 +9,12 @@
 import { saveFiles, saveVideo } from './handoff.js?v=1.13.0';
 import { trackVisit } from './visit.js?v=1.13.0';
 import { mountPopout } from './popout.js?v=1.13.0';
+import { trackTry } from './try-usage.js?v=1.13.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
+// トップを開いた人数（お試しボタンを見られた人の数になる）
+trackTry('exposure');
 
 const zone = document.getElementById('start-zone');
 const input = document.getElementById('start-input');
@@ -71,6 +74,7 @@ async function start(fileList) {
 }
 
 tryBtn.addEventListener('click', () => {
+  trackTry('try_click');
   zone.classList.add('is-busy');
   tryBtn.disabled = true;
   popout.finish();

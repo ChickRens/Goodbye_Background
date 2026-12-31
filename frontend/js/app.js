@@ -8,6 +8,7 @@
  *
  * ?try=1（トップの「お試し画像で始める」）で開いたら、お試しの写真（assets/try-pottery.jpg）を
  * 読み込んで自分で選んだ写真と同じ流れでアップロードし、すぐ切り抜きを試せるようにする。
+ * お試しの写真が開いた・保存された・自分の写真が選ばれたことは js/try-usage.js で記録する。
  */
 import { createStore } from './store.js?v=1.13.0';
 import { initStrip } from './strip.js?v=1.13.0';
@@ -18,6 +19,7 @@ import { showToast } from './toast.js?v=1.13.0';
 import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.13.0';
 import { trackVisit } from './visit.js?v=1.13.0';
 import { mountKiwi } from './kiwi.js?v=1.13.0';
+import { trackTry } from './try-usage.js?v=1.13.0';
 
 const TRY_IMAGE_URL = 'assets/try-pottery.jpg';
 const TRY_IMAGE_NAME = 'お試し-花びん.jpg';
@@ -47,6 +49,7 @@ const originals = createOriginalSender({
 const editor = initEditor({
   store,
   originals,
+  onSaved: ({ sample }) => { if (sample) trackTry('try_save'); },
   elements: {
     canvasEl: document.getElementById('edit-canvas'),
     modeButtons: [document.getElementById('mode-keep'), document.getElementById('mode-remove')],
@@ -74,6 +77,7 @@ const strip = initStrip({
   clearSavedBtnEl: document.getElementById('strip-clear-saved'),
   onSelect: (localId) => editor.open(localId),
   onClear: () => editor.close(),
+  onUploaded: ({ sample }) => trackTry(sample ? 'try_upload' : 'own_upload'),
 });
 
 start();
@@ -94,6 +98,7 @@ async function start() {
       touchedAt: rec.touchedAt,
       createdAt: rec.createdAt,
       originalPending: Boolean(rec.originalPending),
+      sample: Boolean(rec.sample),
       status: expired ? 'expired' : rec.status,
     });
     if (rec.originalPending && !expired) originals.send(rec.localId);
@@ -119,7 +124,7 @@ async function startTry() {
     const res = await fetch(TRY_IMAGE_URL);
     if (!res.ok) throw new Error(String(res.status));
     const blob = await res.blob();
-    strip.handleFiles([new File([blob], TRY_IMAGE_NAME, { type: blob.type || 'image/jpeg' })]);
+    strip.handleFiles([new File([blob], TRY_IMAGE_NAME, { type: blob.type || 'image/jpeg' })], { sample: true });
     showToast({ type: 'info', message: 'お試し写真です。真ん中の花びんをタップしてみましょう' });
   } catch {
     showToast({ type: 'warning', message: 'お試しの写真を読み込めませんでした。写真を選んで始めてください。' });
