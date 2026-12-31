@@ -1,6 +1,6 @@
-import { uploadPhoto } from './photo-upload.js?v=1.12.0';
-import { createLocalId } from './id.js?v=1.12.0';
-import { showToast } from './toast.js?v=1.12.0';
+import { uploadPhoto } from './photo-upload.js?v=1.13.0';
+import { createLocalId } from './id.js?v=1.13.0';
+import { showToast } from './toast.js?v=1.13.0';
 
 /**
  * アップロードの入口は2つある。
@@ -135,8 +135,8 @@ export function initStrip({
   return { handleFiles, select: setActive };
 
   /**
-   * sample: お試し画像（app.js の ?try=1）なら true。アップロードが成功するたびに onUploaded({ sample }) を呼ぶ
-   * （A/B テストで「自分の写真をアップロードしたか」を数えるため。お試し画像は自分の写真に数えない）
+   * sample: お試しの写真（app.js の ?try=1）なら true。写真の状態に持たせ、アップロードが成功するたびに
+   * onUploaded({ sample }) を呼ぶ（お試しと自分の写真を分けて数えるため）
    */
   function handleFiles(fileList, { sample = false } = {}) {
     const all = Array.from(fileList || []);
@@ -156,7 +156,7 @@ export function initStrip({
       batch.pending.add(localId);
       const thumbUrl = URL.createObjectURL(file);
 
-      store.createSession(localId, { thumbUrl, file });
+      store.createSession(localId, { thumbUrl, file, sample });
       enqueueUpload(() =>
         uploadPhoto(file)
           .then(({ sessionId, imageId, originalPending }) => {

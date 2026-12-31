@@ -1,4 +1,4 @@
-//! A/B テストの記録（experiment_events テーブル）。
+//! A/B テストの記録（experiment_events テーブル）。お試し画像の使われ方（`frontend/js/try-usage.js`）もここに記録する。
 //!
 //! 流れ: フロント（`frontend/js/experiment.js`）が `POST /track-experiment` に `{experiment, variant, event}` を送る
 //! → `api::handler::analytics::track_experiment` が `ExperimentEvent` に整える

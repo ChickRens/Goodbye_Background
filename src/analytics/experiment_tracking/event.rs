@@ -39,12 +39,14 @@ impl Variant {
 /// 何が起きたか。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExperimentEventKind {
-    /// トップ（index.html）を開いた。A/B のどちらに振り分けられたかを見せた時点
+    /// トップ（index.html）を開いた。A/B テスト中は、どちらに振り分けられたかを見せた時点
     Exposure,
-    /// お試し画像のボタンを押した（B だけ）
+    /// お試し画像のボタンを押した
     TryClick,
-    /// お試し画像のアップロードが成功した（B だけ）
+    /// お試し画像のアップロードが成功した
     TryUpload,
+    /// お試し画像を保存した（1 回ごと）
+    TrySave,
     /// 自分の写真のアップロードが成功した（1 枚ごと。お試し画像は数えない）
     OwnUpload,
 }
@@ -55,6 +57,7 @@ impl ExperimentEventKind {
             "exposure" => Some(Self::Exposure),
             "try_click" => Some(Self::TryClick),
             "try_upload" => Some(Self::TryUpload),
+            "try_save" => Some(Self::TrySave),
             "own_upload" => Some(Self::OwnUpload),
             _ => None,
         }
@@ -65,6 +68,7 @@ impl ExperimentEventKind {
             Self::Exposure => "exposure",
             Self::TryClick => "try_click",
             Self::TryUpload => "try_upload",
+            Self::TrySave => "try_save",
             Self::OwnUpload => "own_upload",
         }
     }
@@ -134,6 +138,7 @@ mod experiment_event_test {
             ("exposure", ExperimentEventKind::Exposure),
             ("try_click", ExperimentEventKind::TryClick),
             ("try_upload", ExperimentEventKind::TryUpload),
+            ("try_save", ExperimentEventKind::TrySave),
             ("own_upload", ExperimentEventKind::OwnUpload),
         ] {
             let e = event(Some(id), "try-button", "b", kind).unwrap();

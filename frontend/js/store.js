@@ -53,6 +53,8 @@ export function createStore() {
         naturalHeight: 0,
         error: null,
         file: null,
+        // お試しの写真（トップの「お試し画像で始める」）か。自分の写真と分けて数えるのに使う（js/try-usage.js）
+        sample: false,
         // 縮小版だけを送ってあり、保存に使う元の写真をまだ送れていない（js/photo-upload.js）
         originalPending: false,
         // サーバーの編集状態の寿命が延びる操作(upload/segment/undo/redo/save)を最後にした時刻。

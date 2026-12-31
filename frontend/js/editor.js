@@ -5,11 +5,11 @@ import {
   redoEdit,
   saveImage,
   getCompletedImage,
-} from './api.js?v=1.12.0';
-import { uploadPhoto } from './photo-upload.js?v=1.12.0';
-import { createCanvasController } from './canvas.js?v=1.12.0';
-import { showToast } from './toast.js?v=1.12.0';
-import { mountKiwi } from './kiwi.js?v=1.12.0';
+} from './api.js?v=1.13.0';
+import { uploadPhoto } from './photo-upload.js?v=1.13.0';
+import { createCanvasController } from './canvas.js?v=1.13.0';
+import { showToast } from './toast.js?v=1.13.0';
+import { mountKiwi } from './kiwi.js?v=1.13.0';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
@@ -50,7 +50,7 @@ const EXTENSION_BY_MIME = {
   'image/jpeg': 'jpg',
 };
 
-export function initEditor({ store, elements, originals }) {
+export function initEditor({ store, elements, originals, onSaved = () => {} }) {
   const {
     canvasEl,
     modeButtons,
@@ -359,6 +359,7 @@ export function initEditor({ store, elements, originals }) {
       }
       showToast({ type: 'success', message: fileName ? `${fileName} の保存が完了しました` : '保存が完了しました' });
       triggerDownload(blob, fileName);
+      onSaved({ sample: session.sample });
     } catch (err) {
       if (localId === currentLocalId) setStatus('');
       if (err.status === 404) {

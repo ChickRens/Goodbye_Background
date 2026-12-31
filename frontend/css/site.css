@@ -464,7 +464,7 @@ h1, h2, h3 {
 
 .start-zone.is-busy { cursor: progress; opacity: 0.7; }
 
-/* A/B テストの B だけに出す「お試し画像で始める」（js/home.js）。選択エリアの中のボタンと同じ幅で、その真下の中央に置く。
+/* 「お試し画像で始める」（js/home.js）。選択エリアの中のボタンと同じ幅で、その真下の中央に置く。
    Duolingo の「はじめる」の下の白いボタンと同じ組み合わせ（主役の色は選択エリアの中の 1 つだけ） */
 .start-try {
     justify-self: center;
@@ -473,11 +473,10 @@ h1, h2, h3 {
     min-height: 52px;
     margin-top: 16px;
     gap: 10px;
+    padding: 0 16px; /* .btn の 24px のままだと、幅 320px のスマホで文言が 2 行に折れる */
     font-size: 1.05rem;
     letter-spacing: 0.04em;
 }
-
-.start-try[hidden] { display: none; }
 
 .start-try-thumb {
     width: 32px;
