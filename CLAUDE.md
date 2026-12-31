@@ -60,7 +60,7 @@ video_cutout/        動画切り抜き機能（ジョブ・回数制限・R2/Mo
 image_cutout/        画像切り抜き機能（既存の画像機能は全てここ）
   image_io/          ユースケース: upload / attach_full_image（/upload-original） / get_preview / get_completed
   editing/           ユースケース: prepare_segment / segment / undo / redo / save
-    segmenter/       ★ SAM2 推論（segmenter_sam2.rs）と前後処理（mask_resizer/smoother/applier, foreground_colors）
+    segmenter/       ★ SAM2 推論（segmenter_sam2.rs）と前後処理（mask_checkerboard/resizer/smoother/applier, hair_strands, foreground_colors）
     session/         編集セッション（SAM2 特徴量 + ポイント履歴 + マスク履歴）とセッション単位のロック
   image/             画像ドメイン: original / segmenter_input / preview / completed
   point/             クリック座標・ラベル・undo/redo 履歴
@@ -132,6 +132,7 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
    「ロジット 0 付近の狭い帯以外は完全に透明/不透明」で、SAM2 公式の閾値 0 とほぼ同じ。
    sigmoid で確率にすると拡大でなだらかになった境界全体が半透明になり、被写体の周りに「もや」が出る
    （一度入れて実画像で発生し、戻した。テスト: `*_does_not_blur_boundary_into_haze`）
+   髪の毛先と隙間は `hair_strands` が直す。背景が無地に近い所だけで働く。値を変える前に `docs/ARCHITECTURE.md` §8 の 19 を読むこと
 9. **ストアを追加したら GC に登録**: `wiring.rs` の `DeleteExpiredEntriesUseCase::new` に渡さないとリークする
 10. **編集セッションを変更する処理は `EditingSessionLocks` で囲む**: 取得→変更→保存の間にロックを持つ。
     ロック順は「セッションロック → ONNX の Mutex」のみ

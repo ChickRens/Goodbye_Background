@@ -12,7 +12,8 @@
 //! ポイント(元画像座標) --_scale_prompt--> 1024座標 --prompt encoder--> sparse/dense
 //! 前回マスク(あれば) ------------------------------^
 //! StaticContext(特徴量) + sparse/dense + image_pe --mask decoder--> Mask(256x256 ロジット)
-//! Mask --resize--> 出力サイズ（ロジットのまま）--縁を写真に合わせる--> アルファに適用 --> 縁の背景色を消す
+//! Mask --市松模様を消す・resize--> 出力サイズ（ロジットのまま）--縁を写真に合わせる・毛先を拾う--> アルファに適用
+//! --> 縁の背景色を消す
 //! ```
 //! Mask はロジットのまま `SAM2InferenceContext` に保存され、次回推論の入力になる。
 //!
@@ -43,7 +44,9 @@ use crate::{
     image_cutout::editing::segmenter::{
         error::{SegmenterLoadingError, SegmenterModelError, SegmenterRuntimeError},
         foreground_colors::ForegroundColors,
+        hair_strands::HairStrands,
         mask_applier::SAM2MaskApplier,
+        mask_checkerboard::remove_checkerboard,
         mask_resizer::SAM2MaskResizer,
         mask_smoother::SAM2MaskSmoother,
         sam2_data::{
@@ -428,22 +431,28 @@ impl Sam2Segmenter {
         Ok(Self::_cut_out(mask, output_image))
     }
 
-    /// リサイズ → 縁を写真の輪郭に沿わせる → アルファに適用 → 縁に混ざった背景の色を消す。
+    /// 市松模様を消す → リサイズ → 縁を写真の輪郭に沿わせる → 毛先を拾い髪の隙間を抜く → アルファに適用
+    /// → 縁に混ざった背景の色を消す。
     /// 表示用と保存用で同じ処理を通すので、編集中に見た縁がそのまま保存される（違うのは解像度だけ）。
     fn _cut_out(mask: &Mask, image: &Image) -> SegmentedImage {
         let size = image.image_size();
 
         let start = Instant::now();
+        let clean_mask = remove_checkerboard(mask.view());
         let resized_mask = SAM2MaskResizer::resize_mask(
-            &mask.view(),
+            &clean_mask.view(),
             size.height() as usize,
             size.width() as usize,
         );
         println!("resize image in generate image: {:?}", start.elapsed());
 
         let start = Instant::now();
-        let alpha = SAM2MaskSmoother::smoothing(resized_mask.view(), image);
+        let mut alpha = SAM2MaskSmoother::smoothing(resized_mask.view(), image);
         println!("smooth image in generate image: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        HairStrands::refine(&mut alpha, resized_mask.view(), image);
+        println!("refine hair in generate image: {:?}", start.elapsed());
 
         let start = Instant::now();
         let mut cutout = SAM2MaskApplier::apply(image, alpha.view());
@@ -713,6 +722,30 @@ mod sam2_test {
         assert!(near_edge[0].abs_diff(60) < 10 && near_edge[2].abs_diff(30) < 10, "色が変わった: {near_edge:?}");
         assert_eq!(pixel(515)[3], 0);
         assert_eq!(pixel(900)[3], 0);
+    }
+
+    // SAM2 が自信を持てない所（髪の周りなど）のロジットには 1 マスおきの明暗が出る。点々にして見せないこと。
+    #[test]
+    fn checkerboard_in_the_mask_does_not_become_dots() {
+        let photo = uniform_original_image(512, 512);
+        let mask = Mask::new(Array4::from_shape_fn((1, 1, 256, 256), |(_, _, y, x)| {
+            match x {
+                0..100 => 10.0,
+                100..150 => 1.2 + if (y + x) % 2 == 0 { 6.0 } else { -6.0 },
+                _ => -10.0,
+            }
+        }));
+
+        for segmented in [
+            Sam2Segmenter::_generate_image_fast(&mask, photo.image()).unwrap(),
+            Sam2Segmenter::_generate_image_high_quality(&mask, photo.image()).unwrap(),
+        ] {
+            let (result, _) = segmented.into_image_and_size();
+            let transparent = (210..290)
+                .filter(|x| result.image()[(256 * 512 + x) * 4 + 3] < 250)
+                .count();
+            assert_eq!(transparent, 0, "点々が出ている");
+        }
     }
 
     // 縁の混ざった画素に、背景の水色を残さないこと。
