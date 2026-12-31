@@ -53,6 +53,8 @@ export function createStore() {
         naturalHeight: 0,
         error: null,
         file: null,
+        // 縮小版だけを送ってあり、保存に使う元の写真をまだ送れていない（js/photo-upload.js）
+        originalPending: false,
         // サーバーの編集状態の寿命が延びる操作(upload/segment/undo/redo/save)を最後にした時刻。
         // リロード後に期限切れかどうかを見積もるのに使う（js/persist.js）
         touchedAt: null,

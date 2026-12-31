@@ -58,9 +58,9 @@ api/handler/image_cutout/<ep>/  画像切り抜きのエンドポイントごと
 api/handler/video_cutout/<ep>/  動画切り抜きのエンドポイント（create_job / start_job / get_job / report_event / set_preview_frame / preview_mask）
 video_cutout/        動画切り抜き機能（ジョブ・回数制限・R2/Modal のポート・プレビュー（preview/。SAM2.1 small）・ユースケース・config.rs）
 image_cutout/        画像切り抜き機能（既存の画像機能は全てここ）
-  image_io/          ユースケース: upload / get_preview / get_completed
+  image_io/          ユースケース: upload / attach_full_image（/upload-original） / get_preview / get_completed
   editing/           ユースケース: prepare_segment / segment / undo / redo / save
-    segmenter/       ★ SAM2 推論（segmenter_sam2.rs）と前後処理（mask_resizer/smoother/applier）
+    segmenter/       ★ SAM2 推論（segmenter_sam2.rs）と前後処理（mask_checkerboard/resizer/smoother/applier, hair_strands, foreground_colors）
     session/         編集セッション（SAM2 特徴量 + ポイント履歴 + マスク履歴）とセッション単位のロック
   image/             画像ドメイン: original / segmenter_input / preview / completed
   point/             クリック座標・ラベル・undo/redo 履歴
@@ -128,16 +128,20 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
 6. **TTL は「最後にアクセスしてから 10 分」**（`get` するたびに延長）。サーバー再起動で全データ消失
 7. **SAM2 の ONNX セッションは Mutex 1本** → 全ユーザーの推論が直列化される。
    これは意図的（オーナー判断: 利用者が少ないうちはメモリを増やさない）。プール化はしないこと
-8. **マスクはロジットのまま扱う。sigmoid を掛けない**: `mask_applier` の `clamp(logit * 255)` は
+8. **マスクはロジットのまま扱う。sigmoid を掛けない**: `mask_smoother`（縁を写真に合わせる）に渡す前の `clamp(logit, 0, 1)` は
    「ロジット 0 付近の狭い帯以外は完全に透明/不透明」で、SAM2 公式の閾値 0 とほぼ同じ。
    sigmoid で確率にすると拡大でなだらかになった境界全体が半透明になり、被写体の周りに「もや」が出る
    （一度入れて実画像で発生し、戻した。テスト: `*_does_not_blur_boundary_into_haze`）
+   髪の毛先と隙間は `hair_strands` が直す。背景が無地に近い所だけで働く。値を変える前に `docs/ARCHITECTURE.md` §8 の 19 を読むこと
 9. **ストアを追加したら GC に登録**: `wiring.rs` の `DeleteExpiredEntriesUseCase::new` に渡さないとリークする
 10. **編集セッションを変更する処理は `EditingSessionLocks` で囲む**: 取得→変更→保存の間にロックを持つ。
     ロック順は「セッションロック → ONNX の Mutex」のみ
 11. **segment/undo/redo の切り抜きはプレビュー解像度**: `PreviewImageGenerator::resize_to_preview` で
-    縮小した元画像を `segment_fast` の `output_image` に渡す。フル解像度で処理するのは save（resegment）だけ。
+    縮小した元画像を `segment_fast` の `output_image` に渡す。縁の処理は save と同じ（`_cut_out`）。フル解像度で処理するのは save（resegment）だけ。
     座標変換には `original_image` のサイズを使うので、2つを取り違えないこと
+    **「元画像」が縮小版のこともある**: ブラウザは大きな写真を縮小して `/upload?reduced=true` で先に送り、元の写真は
+    `/upload-original` で後から届く（`Session::full_image()`）。点の座標と推論は縮小版、`/save` だけが元の写真を使う。
+    保存に使う画像を `session.image_id()` から取らないこと（小さい画像が保存される）
 12. **保存用 WebP は quality 95 / method 2**（オーナー判断: 速度とファイルサイズの中間）。
     変えるときは `image_cutout/image/completed/generator/generator.rs` の計測表を参照。
     **白い背景の保存は JPEG**（quality 92・色の間引きなし。`white_jpeg_generator.rs`）。`/save` の `background`

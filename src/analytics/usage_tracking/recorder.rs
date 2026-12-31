@@ -39,6 +39,7 @@ impl SQLiteUsageRecorder {
 
                 let operation_str = match event.operation() {
                     UsageOperation::Upload => "upload".to_string(),
+                    UsageOperation::UploadOriginal => "upload-original".to_string(),
                     UsageOperation::Segment => "segment".to_string(),
                     UsageOperation::Save => "save".to_string(),
                     UsageOperation::Redo => "redo".to_string(),
@@ -98,6 +99,7 @@ impl PostgresUsageRecorder {
 
                 let operation_str = match event.operation() {
                     UsageOperation::Upload => "upload".to_string(),
+                    UsageOperation::UploadOriginal => "upload-original".to_string(),
                     UsageOperation::Segment => "segment".to_string(),
                     UsageOperation::Save => "save".to_string(),
                     UsageOperation::Redo => "redo".to_string(),

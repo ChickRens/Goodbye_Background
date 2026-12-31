@@ -47,6 +47,7 @@ use crate::{
         },
     },
     image_cutout::image_io::{
+        attach_full_image::{input::AttachFullImageInput, usecase::AttachFullImageUseCase},
         get_completed::{
             input::GetCompletedInput, output::GetCompletedOutput, usecase::GetCompletedUseCase,
         },
@@ -76,6 +77,7 @@ use crate::{
 /// ハンドラ側で `spawn_blocking` 経由で呼ぶこと。
 pub struct App {
     upload_usecase: UploadUseCase,
+    attach_full_image_usecase: AttachFullImageUseCase,
     prepare_segment_usecase: PrepareSegmentUseCase,
     segment_usecase: SegmentUseCase,
     undo_usecase: UndoUseCase,
@@ -100,7 +102,7 @@ impl App {
         let image_repo = Arc::new(OriginalImageRepositoryInMemory::new(Arc::new(
             clock.clone(),
         )));
-        let loader = FileImageLoader::new();
+        let loader = Arc::new(FileImageLoader::new());
         // Sam2Segmenter は内部で ONNX セッションを Arc<Mutex<_>> で持つので、
         // 下で clone しても同じモデルインスタンスを共有する（推論は全リクエストで直列化される）。
         let segmenter =
@@ -150,9 +152,11 @@ impl App {
         let upload_uc = UploadUseCase::new(
             session_repo.clone(),
             image_repo.clone(),
-            Arc::new(loader),
+            loader.clone(),
             preview_service.clone(),
         );
+        let attach_full_image_uc =
+            AttachFullImageUseCase::new(session_repo.clone(), image_repo.clone(), loader);
         let prepare_segment_uc = PrepareSegmentUseCase::new(prepare_service);
         let segment_uc = SegmentUseCase::new(segment_service.clone(), preview_service.clone());
         let undo_uc = UndoUseCase::new(segment_service.clone(), preview_service.clone());
@@ -174,6 +178,7 @@ impl App {
 
         Ok(App {
             upload_usecase: upload_uc,
+            attach_full_image_usecase: attach_full_image_uc,
             prepare_segment_usecase: prepare_segment_uc,
             segment_usecase: segment_uc,
             undo_usecase: undo_uc,
@@ -201,6 +206,11 @@ impl App {
         let input = PrepareSegmentInput::new(image_id, session_id, preview_to_original_point_scale);
         self.prepare_segment_usecase.execute(input)?;
         Ok(output)
+    }
+
+    /// `/upload-original`: 縮小版で始めたセッションに、保存用の元の写真を結び付ける（SAM2 は動かさない）。
+    pub fn attach_full_image(&self, input: AttachFullImageInput) -> Result<(), ApplicationError> {
+        Ok(self.attach_full_image_usecase.execute(input)?)
     }
 
     /// `/segment`: ポイントを追加して推論（高速版）し、切り抜き結果のプレビューを作る。

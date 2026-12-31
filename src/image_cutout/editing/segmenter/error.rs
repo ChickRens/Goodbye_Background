@@ -15,7 +15,7 @@ use crate::{
         segmenter_input::storage::error::SegmenterInputImageStorageError,
     },
     leaf_detail_error, parent_error,
-    image_cutout::session::repository::error::SessionRepositoryError,
+    image_cutout::session::{error::FullImageError, repository::error::SessionRepositoryError},
 };
 
 leaf_detail_error!(
@@ -44,6 +44,7 @@ parent_error!(
         EditingSessionRepository(EditingSessionRepositoryError),
         Segmenter(SegmenterRuntimeError),
         EditingSession(EditingSessionError),
+        FullImage(FullImageError),
     }
 );
 

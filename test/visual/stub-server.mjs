@@ -102,6 +102,11 @@ async function api(req, res, url) {
     imageSeq += 1;
     return json(res, 200, { session_id: `s${imageSeq}`, image_id: `i${imageSeq}` }), true;
   }
+  if (m === 'POST' && p === '/upload-original') {
+    await readBody(req);
+    res.writeHead(204).end();
+    return true;
+  }
   if (m === 'POST' && (p === '/segment' || p === '/undo' || p === '/redo')) {
     await readBody(req);
     imageSeq += 1;

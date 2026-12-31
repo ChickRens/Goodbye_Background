@@ -12,13 +12,14 @@
 //! ポイント(元画像座標) --_scale_prompt--> 1024座標 --prompt encoder--> sparse/dense
 //! 前回マスク(あれば) ------------------------------^
 //! StaticContext(特徴量) + sparse/dense + image_pe --mask decoder--> Mask(256x256 ロジット)
-//! Mask --resize--> 出力サイズ --(save時のみ平滑化)--> アルファに適用（全てロジットのまま）
+//! Mask --市松模様を消す・resize--> 出力サイズ（ロジットのまま）--縁を写真に合わせる・毛先を拾う--> アルファに適用
+//! --> 縁の背景色を消す
 //! ```
 //! Mask はロジットのまま `SAM2InferenceContext` に保存され、次回推論の入力になる。
 //!
 //! **ロジットに sigmoid を掛けてはいけない。** 256x256 のマスクを拡大すると境界のロジットは
 //! なだらかな坂になり、sigmoid だと坂全体（数十 px）が半透明になって被写体の周りに「もや」がかかる
-//! （2026-11 に一度入れて実画像で発生し、戻した）。`mask_applier` の `clamp(logit * 255)` は
+//! （2026-11 に一度入れて実画像で発生し、戻した）。`mask_smoother` の最初の `clamp(logit, 0, 1)` は
 //! 「ロジット 0〜1 の狭い帯だけ半透明」= SAM2 公式の「ロジット 0 で二値化」とほぼ同じで、これが正しい。
 //!
 //! スレッド安全性: 各 ONNX セッションは `Arc<Mutex<Session>>`。`Clone` しても同じセッションを共有する。
@@ -42,7 +43,10 @@ use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelI
 use crate::{
     image_cutout::editing::segmenter::{
         error::{SegmenterLoadingError, SegmenterModelError, SegmenterRuntimeError},
+        foreground_colors::ForegroundColors,
+        hair_strands::HairStrands,
         mask_applier::SAM2MaskApplier,
+        mask_checkerboard::remove_checkerboard,
         mask_resizer::SAM2MaskResizer,
         mask_smoother::SAM2MaskSmoother,
         sam2_data::{
@@ -411,62 +415,54 @@ impl Sam2Segmenter {
         Ok(mask)
     }
 
-    /// マスク → 切り抜き画像（高速版）: `output_image` のサイズにリサイズ → アルファに適用（ロジットのまま）。
-    /// `output_image` は通常プレビュー解像度なので、フル解像度で処理するより大幅に速い。
+    /// マスク → 切り抜き画像（編集中の表示用）。`output_image` は通常プレビュー解像度。
     fn _generate_image_fast(
         mask: &Mask,
         output_image: &Image,
     ) -> Result<SegmentedImage, SegmenterRuntimeError> {
-        let start = Instant::now();
-        let resized_mask = SAM2MaskResizer::resize_mask(
-            &mask.view(),
-            output_image.image_size().height() as usize,
-            output_image.image_size().width() as usize,
-        );
-        let end = start.elapsed();
-        println!("resize image in generate image: {:?}", end);
-
-        let start = Instant::now();
-        let applied_image = SAM2MaskApplier::apply(output_image, resized_mask.view());
-        let end = start.elapsed();
-        println!("apply image in generate image: {:?}", end);
-
-        Ok(SegmentedImage::new(
-            ImageData::new(applied_image),
-            output_image.image_size().clone(),
-        ))
+        Ok(Self::_cut_out(mask, output_image))
     }
 
-    /// マスク → 切り抜き画像（高品質版）: リサイズ → ガイデッドフィルタで境界付近だけ平滑化 → 適用（ロジットのまま）。
-    /// 大きい画像では平滑化が支配的に重い（`mask_smoother.rs` 参照）。
+    /// マスク → 切り抜き画像（保存用）。`output_image` は元の解像度の写真。
     fn _generate_image_high_quality(
         mask: &Mask,
-        original_image: &OriginalImage,
+        output_image: &Image,
     ) -> Result<SegmentedImage, SegmenterRuntimeError> {
+        Ok(Self::_cut_out(mask, output_image))
+    }
+
+    /// 市松模様を消す → リサイズ → 縁を写真の輪郭に沿わせる → 毛先を拾い髪の隙間を抜く → アルファに適用
+    /// → 縁に混ざった背景の色を消す。
+    /// 表示用と保存用で同じ処理を通すので、編集中に見た縁がそのまま保存される（違うのは解像度だけ）。
+    fn _cut_out(mask: &Mask, image: &Image) -> SegmentedImage {
+        let size = image.image_size();
+
         let start = Instant::now();
+        let clean_mask = remove_checkerboard(mask.view());
         let resized_mask = SAM2MaskResizer::resize_mask(
-            &mask.view(),
-            original_image.image().image_size().height() as usize,
-            original_image.image().image_size().width() as usize,
+            &clean_mask.view(),
+            size.height() as usize,
+            size.width() as usize,
         );
-        let end = start.elapsed();
-        println!("resize image in generate image: {:?}", end);
+        println!("resize image in generate image: {:?}", start.elapsed());
 
         let start = Instant::now();
-        let smoothed_mask =
-            SAM2MaskSmoother::smoothing(resized_mask.view(), original_image.image());
-        let end = start.elapsed();
-        println!("smooth image in generate image: {:?}", end);
+        let mut alpha = SAM2MaskSmoother::smoothing(resized_mask.view(), image);
+        println!("smooth image in generate image: {:?}", start.elapsed());
 
         let start = Instant::now();
-        let applied_image = SAM2MaskApplier::apply(&original_image.image(), smoothed_mask.view());
-        let end = start.elapsed();
-        println!("apply image in generate image: {:?}", end);
+        HairStrands::refine(&mut alpha, resized_mask.view(), image);
+        println!("refine hair in generate image: {:?}", start.elapsed());
 
-        Ok(SegmentedImage::new(
-            ImageData::new(applied_image),
-            original_image.image().image_size().clone(),
-        ))
+        let start = Instant::now();
+        let mut cutout = SAM2MaskApplier::apply(image, alpha.view());
+        println!("apply image in generate image: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        ForegroundColors::remove_background_color(&mut cutout, size);
+        println!("remove background color in generate image: {:?}", start.elapsed());
+
+        SegmentedImage::new(ImageData::new(cutout), size.clone())
     }
 }
 
@@ -516,6 +512,7 @@ impl ImageSegmenter for Sam2Segmenter {
         static_context: &Self::StaticContext,
         inference_context: &Self::InferenceContext,
         input_scaled_points: &[Point],
+        output_image: &Image,
     ) -> Result<(Self::InferenceContext, SegmentedImage), SegmenterRuntimeError> {
         let start = Instant::now();
         let mask = self._inference(
@@ -528,7 +525,7 @@ impl ImageSegmenter for Sam2Segmenter {
         println!("SAM2 inference: {:?}", end);
 
         let start = Instant::now();
-        let segmented = Self::_generate_image_high_quality(&mask, original_image)?;
+        let segmented = Self::_generate_image_high_quality(&mask, output_image)?;
         let end = start.elapsed();
         println!("SAM2 generate image: {:?}", end);
 
@@ -585,6 +582,10 @@ mod sam2_test {
     use super::Sam2Segmenter;
     use crate::image_cutout::editing::segmenter::sam2_data::Mask;
     use crate::image_cutout::image::{
+        completed::generator::{
+            generator_impl::CompletedImageGenerator,
+            white_jpeg_generator::WhiteJpegCompletedImageGenerator,
+        },
         image::{id::ImageId, image::Image, raw_data::ImageData, size::ImageSize},
         original::original_image::OriginalImage,
     };
@@ -672,10 +673,128 @@ mod sam2_test {
         let original_image = uniform_original_image(2, 2560);
 
         let segmented =
-            Sam2Segmenter::_generate_image_high_quality(&ramp_logit_mask(), &original_image)
+            Sam2Segmenter::_generate_image_high_quality(&ramp_logit_mask(), original_image.image())
                 .unwrap();
         let (result_image, _) = segmented.into_image_and_size();
 
         assert!(semi_transparent_ratio(result_image.image(), 2560) < 0.1);
+    }
+
+    /// 左が茶色い被写体、右が水色の背景の写真。境目の 1 列は両方の色が混ざっている（カメラで撮った縁と同じ）。
+    fn photo_with_mixed_edge(height: u16, width: u16) -> OriginalImage {
+        let edge = width as usize / 2;
+        let mut pixels = Vec::new();
+        for _ in 0..height {
+            for x in 0..width as usize {
+                pixels.extend_from_slice(match x.cmp(&edge) {
+                    std::cmp::Ordering::Less => &[60, 40, 30, 255],
+                    std::cmp::Ordering::Equal => &[105, 120, 140, 255],
+                    std::cmp::Ordering::Greater => &[150, 200, 250, 255],
+                });
+            }
+        }
+        let size = ImageSize::new(height, width).unwrap();
+        OriginalImage::new(Image::new(ImageData::new(pixels), ImageId::new(), size))
+    }
+
+    /// 左半分が前景の 256x256 のロジット。
+    fn left_half_mask() -> Mask {
+        Mask::new(Array4::from_shape_fn((1, 1, 256, 256), |(_, _, _, x)| {
+            // 写真の輪郭（中央）から半マスずらす。ずれは写真に合わせて直るはず
+            ((127.0 - x as f32) * 6.0).clamp(-20.0, 20.0)
+        }))
+    }
+
+    // 保存用の画像でも、被写体は残って背景だけが消えること（全部透明になっても気付けなかったため）。
+    #[test]
+    fn generate_image_high_quality_keeps_subject_and_removes_background() {
+        let photo = photo_with_mixed_edge(300, 1024);
+
+        let segmented =
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
+        let (result, size) = segmented.into_image_and_size();
+
+        assert_eq!(&size, photo.image().image_size());
+        let pixel = |x: usize| &result.image()[(150 * 1024 + x) * 4..][..4];
+        assert_eq!(pixel(100), [60, 40, 30, 255]);
+        let near_edge = pixel(510);
+        assert!(near_edge[3] > 240, "輪郭の内側が欠けている: {near_edge:?}");
+        assert!(near_edge[0].abs_diff(60) < 10 && near_edge[2].abs_diff(30) < 10, "色が変わった: {near_edge:?}");
+        assert_eq!(pixel(515)[3], 0);
+        assert_eq!(pixel(900)[3], 0);
+    }
+
+    // SAM2 が自信を持てない所（髪の周りなど）のロジットには 1 マスおきの明暗が出る。点々にして見せないこと。
+    #[test]
+    fn checkerboard_in_the_mask_does_not_become_dots() {
+        let photo = uniform_original_image(512, 512);
+        let mask = Mask::new(Array4::from_shape_fn((1, 1, 256, 256), |(_, _, y, x)| {
+            match x {
+                0..100 => 10.0,
+                100..150 => 1.2 + if (y + x) % 2 == 0 { 6.0 } else { -6.0 },
+                _ => -10.0,
+            }
+        }));
+
+        for segmented in [
+            Sam2Segmenter::_generate_image_fast(&mask, photo.image()).unwrap(),
+            Sam2Segmenter::_generate_image_high_quality(&mask, photo.image()).unwrap(),
+        ] {
+            let (result, _) = segmented.into_image_and_size();
+            let transparent = (210..290)
+                .filter(|x| result.image()[(256 * 512 + x) * 4 + 3] < 250)
+                .count();
+            assert_eq!(transparent, 0, "点々が出ている");
+        }
+    }
+
+    // 縁の混ざった画素に、背景の水色を残さないこと。
+    #[test]
+    fn generate_image_high_quality_leaves_no_background_color_on_the_edge() {
+        let photo = photo_with_mixed_edge(300, 1024);
+
+        let segmented =
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
+        let (result, _) = segmented.into_image_and_size();
+
+        let edge = &result.image()[(150 * 1024 + 512) * 4..][..4];
+        assert!(edge[3] > 40 && edge[3] < 215, "混ざった画素は半透明のはず: {edge:?}");
+        assert!(edge[2] < 80, "背景の水色が残っている: {edge:?}");
+    }
+
+    // 白い背景で保存しても、縁に背景の水色を残さないこと（白と混ぜるのは、色を直した後の画像）。
+    #[test]
+    fn white_background_save_leaves_no_background_color_on_the_edge() {
+        let photo = photo_with_mixed_edge(300, 1024);
+        let segmented =
+            Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
+        let (cutout, size) = segmented.into_image_and_size();
+        let edge_alpha = cutout.image()[(150 * 1024 + 512) * 4 + 3] as f32 / 255.0;
+
+        let saved = WhiteJpegCompletedImageGenerator::new()
+            .generate(&Image::new(cutout, ImageId::new(), size))
+            .into_image();
+        let jpeg = image::load_from_memory(saved.image_data().image()).unwrap().into_rgb8();
+
+        assert_eq!(jpeg.dimensions(), (1024, 300));
+        assert_eq!(jpeg.get_pixel(900, 150).0, [255, 255, 255]);
+        let edge = jpeg.get_pixel(512, 150).0;
+        // 被写体の茶色（青 30）と白だけを混ぜた色。背景が残っていると、青が 50 ほど強くなる
+        let blue_without_background = 30.0 * edge_alpha + 255.0 * (1.0 - edge_alpha);
+        assert!(
+            (edge[2] as f32 - blue_without_background).abs() < 25.0,
+            "背景の水色が残っている: {edge:?}（青は {blue_without_background} のはず）"
+        );
+    }
+
+    // 編集中に見ている縁と、保存される縁が同じであること。
+    #[test]
+    fn preview_and_saved_image_have_the_same_edge() {
+        let photo = photo_with_mixed_edge(150, 600);
+
+        let preview = Sam2Segmenter::_generate_image_fast(&left_half_mask(), photo.image()).unwrap();
+        let saved = Sam2Segmenter::_generate_image_high_quality(&left_half_mask(), photo.image()).unwrap();
+
+        assert_eq!(preview.into_image_and_size().0, saved.into_image_and_size().0);
     }
 }

@@ -1,4 +1,4 @@
-import { getClientId } from './client-id.js?v=1.11.0';
+import { getClientId } from './client-id.js?v=1.12.0';
 
 // 同一オリジンで配信する想定。別ホストの場合はここを書き換える。
 // （別ホストにする場合、バックエンドは CORS で `client-id` ヘッダーを許可する
@@ -123,16 +123,19 @@ function postJson(path, body, timeoutMs) {
 }
 
 /**
- * POST /upload
+ * POST /upload（縮小版なら /upload?reduced=true）
  * request : multipart/form-data, field "file"
  * response: { session_id: string, image_id: string }
+ *
+ * reduced: ブラウザで縮小した画像なら true。保存（/save）の前に、元の写真を
+ * uploadOriginalImage で送る必要がある（js/photo-upload.js）。
  */
-export async function uploadImage(file) {
+export async function uploadImage(file, { reduced = false } = {}) {
   const formData = new FormData();
   formData.append('file', file);
 
   const res = await request(
-    '/upload',
+    reduced ? '/upload?reduced=true' : '/upload',
     {
       method: 'POST',
       // multipart の Content-Type は boundary 付きでブラウザが決めるので、ここでは指定しない
@@ -143,6 +146,24 @@ export async function uploadImage(file) {
   );
   const data = await parseJsonOrThrow(res);
   return { sessionId: data.session_id, imageId: data.image_id };
+}
+
+/**
+ * POST /upload-original?session_id=…
+ * request : multipart/form-data, field "file"（縮小版を送った写真の、元のファイル）
+ * response: 204（本文なし）
+ *   - 400 FULL_IMAGE_MISMATCH: 縮小版と縦横比が違う / 409 FULL_IMAGE_NOT_EXPECTED: 縮小版で始めたセッションではない
+ *   - 届く前に /save を呼ぶと 409 FULL_IMAGE_NOT_READY
+ */
+export async function uploadOriginalImage(sessionId, file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await request(
+    `/upload-original?session_id=${encodeURIComponent(sessionId)}`,
+    { method: 'POST', headers: buildHeaders(), body: formData },
+    LONG_TIMEOUT_MS,
+  );
+  if (!res.ok) await throwApiError(res);
 }
 
 /**

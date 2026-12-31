@@ -36,6 +36,7 @@ js/
   api.js       バックエンドとの通信
   id.js        UI用ローカルIDの生成（リロードで消えてよい、画面内の区別用）
   client-id.js ユーザー識別用 client-id（UUID）の発行と保持（リロードしても不変）
+  photo-upload.js  写真のアップロード（大きな写真は縮小版を先に送り、元の写真を裏で送る。後述）
   strip.js     上部の小さい画像ストリップ（アップロード受付・選択切り替え）
   editor.js    単一の大きな編集画面（ポイント編集・undo/redo・保存）
   canvas.js    canvas描画（画像・市松模様・ポイントマーカー）
@@ -72,10 +73,10 @@ assets/        画像・書体（git で管理。動画はキーウィの例だ�
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
 
-CSS・JS は `css/site.css?v=1.11.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
+CSS・JS は `css/site.css?v=1.12.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
 JS どうしの `import` のすべて）。ブラウザが古い CSS/JS を使い続けて、新旧のファイルが混ざった状態で
 表示されるのを防ぐため。**CSS や JS を変更して配信し直すときは、全ファイルの `?v=` を同じ新しい番号に
-置き換えること**（例: `grep -rl "?v=1.11.0" . | xargs sed -i 's/?v=1.11.0/?v=1.11.1/g'`）。
+置き換えること**（例: `grep -rl "?v=1.12.0" . | xargs sed -i 's/?v=1.12.0/?v=1.12.1/g'`）。
 JS の `import` で番号がそろっていないと、同じファイルが別物として2回読み込まれるので必ず全部そろえる。
 
 ## 書体（丸ゴシック）
@@ -91,6 +92,19 @@ JS の `import` で番号がそろっていないと、同じファイルが別�
   CSS のコメントも切り出しの対象の文字になる。この README は対象外
 - 切り出しに無い文字は、端末の書体（`--font-body` の後ろの `system-ui` など）で出る。新しい文字だけ書体が混ざって見えるので、作り直しを忘れない
 - 太さは 500 と 800 の 2 つだけ。600・700 は 800 で、400 は 500 で出る
+
+## 縮小版を先に送る（js/photo-upload.js）
+
+タップできるまでの待ち時間を短くするため、大きな写真（1MB 以上・長辺 2048px 超の JPEG / PNG / WebP）は 2 回に分けて送る。
+
+1. ブラウザで長辺 2048px の JPEG に縮小し、`/upload?reduced=true` で送る。終わればすぐ編集できる
+2. 元のファイルを `/upload-original` で裏で 1 枚ずつ送る。送れるまで `session.originalPending` が true
+3. 保存（`editor.js` の `runSave`）は、送り終わるのを待ってから `/save` を呼ぶ。保存される画像は今までどおり元の解像度
+
+- 裏での送信が通信の問題で失敗しても、その場では知らせず保存のときに送り直す。サーバーが受け付けないとき（400 など）はトーストで知らせる
+- サーバーが断る写真（10MB 超・8000px 超・HEIC など）と、透明な部分がある画像は縮小せず、今までどおり元のファイルを最初に送る
+- リロードしたときに `originalPending` のままなら、裏で送り直す（`app.js`）
+- 確かめ: `node frontend/js/photo-upload_selftest.mjs`
 
 ## リロードしても写真を消さない（js/persist.js）
 
@@ -191,6 +205,7 @@ Duolingo と同じく「主役の色は 1 つ、塗るのはボタンと選択�
 |---|---|
 | `localId` | UI上のキー。ローカル生成、サーバーとは無関係 |
 | `sessionId` | 編集セッションのハンドル。`segment`/`undo`/`redo`/`save` が使う |
+| `originalPending` | 縮小版だけ送ってあり、元の写真をまだ送れていないか（`js/photo-upload.js`） |
 | `imageId` | 表示すべきスナップショットのポインタ。`get-preview` が使う |
 | `points` | マーカー表示用のローカルなポイント履歴（後述の注意点あり） |
 | `redoStack` | undoで取り除いた点。redoで戻すための一時退避 |
@@ -216,6 +231,8 @@ Duolingo と同じく「主役の色は 1 つ、塗るのはボタンと選択�
 | メソッド | パス | リクエスト | レスポンス |
 |---|---|---|---|
 | POST | `/upload` | `multipart/form-data`, フィールド名 `file` | `{ session_id, image_id }` |
+| POST | `/upload?reduced=true` | 同上（ブラウザで縮小した画像） | 同上 |
+| POST | `/upload-original?session_id=…` | `multipart/form-data`, `file`（縮小する前の元のファイル） | 204 |
 | POST | `/get-preview` | `{ image_id }` | `image/png` バイナリ |
 | POST | `/segment` | `{ session_id, x, y, is_foreground }` | `{ image_id }` |
 | POST | `/undo` | `{ session_id }` | `{ image_id }` |
@@ -223,7 +240,7 @@ Duolingo と同じく「主役の色は 1 つ、塗るのはボタンと選択�
 | POST | `/save` | `{ session_id, background }`（`transparent` / `white`） | `{ image_id }`（フル画質版の実体ID） |
 | POST | `/get-completed` | `{ image_id }` | バイナリ（保存用フル画質画像。透明は `image/webp`、白は `image/jpeg`） |
 
-**全リクエスト共通のheader `client-id`**: 上の7つすべてのリクエストに、
+**全リクエスト共通のheader `client-id`**: 上のすべてのリクエストに、
 `client-id: <UUID>` ヘッダーを付ける（`api.js` の `buildHeaders`）。
 
 - `client-id` は**ユーザーを識別するUUID**。1画像(1セッション)ごとではなく、

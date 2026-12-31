@@ -1,6 +1,6 @@
-import { uploadImage } from './api.js?v=1.11.0';
-import { createLocalId } from './id.js?v=1.11.0';
-import { showToast } from './toast.js?v=1.11.0';
+import { uploadPhoto } from './photo-upload.js?v=1.12.0';
+import { createLocalId } from './id.js?v=1.12.0';
+import { showToast } from './toast.js?v=1.12.0';
 
 /**
  * アップロードの入口は2つある。
@@ -46,6 +46,7 @@ export function initStrip({
   onSelect,
   onClear,
   onUploaded = () => {},
+  originals,
 }) {
   const thumbs = new Map(); // localId -> { item, btn, dot, del }
 
@@ -157,9 +158,10 @@ export function initStrip({
 
       store.createSession(localId, { thumbUrl, file });
       enqueueUpload(() =>
-        uploadImage(file)
-          .then(({ sessionId, imageId }) => {
-            store.updateSession(localId, { sessionId, imageId, status: 'ready', touchedAt: Date.now() });
+        uploadPhoto(file)
+          .then(({ sessionId, imageId, originalPending }) => {
+            store.updateSession(localId, { sessionId, imageId, originalPending, status: 'ready', touchedAt: Date.now() });
+            if (originalPending) originals.send(localId);
             batch.pending.delete(localId);
             batch.succeeded.add(localId);
             maybeAutoOpen(batch);

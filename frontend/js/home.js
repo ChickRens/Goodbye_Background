@@ -7,10 +7,10 @@
  * A/B テスト（js/experiment.js の TRY_BUTTON）: 開いたことを記録し、B なら「お試し画像で始める」ボタンを出す。
  * ボタンは app.html?try=1 へ移るだけ（例の写真の読み込みとアップロードは js/app.js）。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.11.0';
-import { trackVisit } from './visit.js?v=1.11.0';
-import { mountPopout } from './popout.js?v=1.11.0';
-import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.11.0';
+import { saveFiles, saveVideo } from './handoff.js?v=1.12.0';
+import { trackVisit } from './visit.js?v=1.12.0';
+import { mountPopout } from './popout.js?v=1.12.0';
+import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.12.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();

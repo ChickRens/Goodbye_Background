@@ -86,6 +86,22 @@ handler(upload) ── multipart "file" を読む ── spawn_blocking ──�
 ← { session_id, image_id(元画像プレビュー) }
 ```
 
+大きな写真（1MB 以上・長辺 2048px 超）は、ブラウザ（`frontend/js/photo-upload.js`）が長辺 2048px に縮小した JPEG を
+`/upload?reduced=true` で先に送る。セッションは `FullImage::Awaiting` になり、上の「元画像」（2〜8 で使う画像、点の座標の基準）は
+縮小版になる。元の写真は編集の裏で `/upload-original` から届く。
+
+### 4.1.1 `/upload-original`
+```
+handler(upload_original) ── ?session_id= と multipart "file" ── spawn_blocking ──► App::attach_full_image
+  AttachFullImageUseCase
+    1. セッションが元の写真を待っているか確かめる（違えば 409 FULL_IMAGE_NOT_EXPECTED）
+    2. デコードし、縮小版と縦横比が同じか確かめる（違えば 400 FULL_IMAGE_MISMATCH）
+    3. OriginalImageRepository に新しい ImageId で保存し、Session を FullImage::Attached(id) に置き換える
+← 204
+```
+- 元の写真は保存まで使わないので、segment / undo / redo のたびに触って寿命を延ばす（`keep_full_image_alive`）
+- メモリは縮小版の分（最大 2048x2048x4 = 16MB）だけ増える
+
 ### 4.2 `/segment`
 ```
 handler ── {session_id, x, y, is_foreground} → Point(プレビュー座標) ── spawn_blocking
@@ -97,7 +113,7 @@ handler ── {session_id, x, y, is_foreground} → Point(プレビュー座標
       4. 元画像をプレビュー解像度（長辺600px）に縮小（resize_to_preview）
          Sam2Segmenter::segment_fast
            _inference: 座標を1024系に（元画像サイズ基準）→ prompt encoder(点, 前回マスク) → mask decoder → Mask(256², ロジット)
-           _generate_image_fast: プレビューサイズへ resize → apply(alpha = clamp(ロジット×255))
+           _cut_out: 市松模様を消す → プレビューサイズへ resize → 縁を写真に合わせる → 毛先を拾い髪の隙間を抜く → apply → 縁の背景色を消す（save と同じ処理）
       5. apply_edit(point, 新マスク) で両履歴に追加 → 編集セッション保存
       6. 新しい ImageId を振った RGBA Image（プレビュー解像度）を返す
     PreviewService::generate_and_save_segmented   WebP にしてプレビューストアへ（既にプレビューサイズなのでリサイズは実質無し）
@@ -111,7 +127,9 @@ handler ── {session_id, x, y, is_foreground} → Point(プレビュー座標
 - できないときは `UNDO_FAILED` / `REDO_FAILED`（400）
 
 ### 4.4 `/save` → `/get-completed`
-- `resegment`: 履歴を変えずに現在のポイントで推論し、`segment_high_quality`（resize → 境界付近だけガイデッドフィルタで平滑化 → apply）
+- `resegment`: 履歴を変えずに現在のポイントで推論し、`segment_high_quality`（segment と同じ `_cut_out` を元の写真の解像度で行う）
+- 縮小版で始めたセッションでは、元の写真（`FullImage::Attached`）を切り抜く。まだ届いていなければ 409 `FULL_IMAGE_NOT_READY`
+  （黙って小さい画像を返さない。フロントは `/save` の前に送り終わるのを待つ）
 - `CompletedService` が元サイズのまま WebP(q95, method 2) にして保存。返した image_id で `/get-completed` から取得
 - 0 点で保存した場合は元画像をそのまま WebP 化（返す image_id は元画像と同じ）
 - リクエストの `background` が `white` のときは、WebP の代わりに背景を白で塗った JPEG(q92, 4:4:4) を同じ大きさで作る
@@ -155,7 +173,7 @@ AppError::into_response                   … ステータス = ErrorType, ボ�
 `EDITING_SESSION_NOT_FOUND`, `UNSUPPORTED_FORMAT`, `CORRUPTED_IMAGE`, `LONG_HEIGHT`, `LONG_WIDTH`,
 `SHORT_HEIGHT`, `SHORT_WIDTH`, `UNDO_FAILED`, `REDO_FAILED`, `HISTORY_CORRUPTED`, `INFERENCE_ERROR`,
 `PREPROCESS_ERROR`, `AMBIGUOUS_ID`, `MULTIPART_ERROR`, `UNKNOWN_TAG_NAME`, `NO_TAG_NAME_ERROR`,
-`BLOCKING_TASK_FAILED`
+`BLOCKING_TASK_FAILED`, `FULL_IMAGE_NOT_READY`, `FULL_IMAGE_NOT_EXPECTED`, `FULL_IMAGE_MISMATCH`
 
 ---
 
@@ -271,6 +289,52 @@ undo      Point: current=[p0]      cursor=1   Ctx: current=m0          cursor=1
 15. ログが `println!` / `eprintln!`（リクエストごとに座標や処理時間が出る）。`tracing` への移行を推奨。
 16. `SQLiteUsageRecorder` と `PostgresUsageRecorder` がプレースホルダ以外同一の重複コード。
 17. `desktop.ini`（OneDrive の設定ファイル）がコミットされている。
+
+18. **画像の縁と待ち時間（2026-12-30）**
+   - **以前のガイデッドフィルタは効いていなかった**: 輝度だけ・eps 0.1・「ロジットが 0.5 から遠いほど元の値を残す」ブレンドで、
+     フィルタ無しとほぼ同じ結果だった。eps を 0.001 に下げるだけでも変わらない。輪郭がはっきりした物では、むしろ悪くしていた。
+     カラー・係数は縮小版で計算・窓を狭めながら 3 回・当てはまりが悪い所は元のマスク、に変えた（`mask_smoother.rs`）。
+     半透明の縁に残る背景の色も消す（`foreground_colors.rs`）。編集中の表示にも同じ処理を通す
+   - 正解のアルファがある写真（pymatting の lemur）と、それを 7 枚の写真に重ねた合成、輪郭のはっきりした図形 7 枚での、
+     縁の近くのアルファの誤差（0〜100。小さいほどよい）:
+
+     | | フィルタ無し | 以前 | 今回 |
+     |---|---|---|---|
+     | 毛（元の写真） | 6.11 | 6.08 | 3.65 |
+     | 毛（別の背景に合成） | 6.11 | 6.10 | 3.91 |
+     | はっきりした輪郭 | 0.82 | 1.14 | 0.76 |
+     | はっきりした輪郭、マスクが 0.3 相当ずれている | 5.76 | 7.91 | 1.43 |
+
+     **SAM2 の本物のマスクではなく、正解から作った模擬のマスク**（256x256・なだらかな境界）での値
+   - 後処理の時間: 4000x3000 の保存で 207ms → 238ms、600px のプレビューで約 2ms → 約 29ms（1 タップごと）
+   - 待ち時間: 縮小版を先に送る（§4.1）。4032x3024・4MB の写真、上り 10Mbps・スマホ相当の
+     CPU 制限（4 分の 1）の Chromium で、選んでからタップできるまで 6.2 秒 → 4.1 秒（40Mbps では 3.8 秒 → 3.5 秒）。
+     送る量が減った分だけ速くなるので、回線が遅いほど効く。タップできた直後に保存すると、元の写真の残りの送信を待つ（最大で以前と同じ量）。
+     image encoder は同じ構造・乱数の重みで代用した計測（約 1 秒。4 コア）。本物のモデルでは未計測
+19. **髪の毛先と隙間（2026-12-31。18 をプレビュー環境の本物の SAM2 で試して見つかった）**
+   - 無地の壁の前の人物で、髪の周りに黒い点々が出て、毛先が欠けた。原因は 2 つ:
+     - 点々: SAM2 のマスクが自信を持てない所に **2 マス周期の市松模様** が出る。拡大して縁を合わせ直すと点々の穴になる。
+       模様の周期だけを消す平均を先に掛ける（`mask_checkerboard.rs`）
+     - 毛先: 256x256 のマスクに細い毛は入らず、毛先は縁から 10〜20 マス外にある。`mask_smoother` が届くのは数マス。
+       背景が無地に近ければ「背景の色と違う細い物」を足し、髪の束の隙間に見える背景を抜く（`hair_strands.rs`）
+   - 正解のアルファから作った模擬の写真とマスクでの、縁の近くの誤差（0〜100。小さいほどよい。18 の表とは別の写真）:
+
+     | | 18 まで | 髪の処理あり |
+     |---|---|---|
+     | 髪、無地の背景 | 12.95 | 2.18 |
+     | 髪と明るい肌 / 首 | 13.04 / 10.64 | 2.30 / 3.16 |
+     | 髪と白い服 | 12.10 | 4.86 |
+     | 白髪 | 12.29 | 7.01 |
+     | 髪、影で暗くなった壁 | 12.91 | 9.30 |
+     | 髪、複雑な背景 | 12.31 | 11.73（ほぼ効かない） |
+     | 毛・輪郭・影・商品の文字（髪以外の 8 種類） | 0.14〜3.28 | 差は 0.2 以内 |
+     | 被写体のすぐ後ろに電線 | 0.31 | 1.30（電線が一部残る） |
+
+   - 時間: 1 タップ（600px）ごとに約 +40ms、10.7MP の保存で約 +150ms（4 コア）
+   - 弱点: 複雑な背景の前の髪・影で暗い壁の前の髪は大きくは良くならない。無地の背景の上の電線や糸は毛と区別できない。
+     細い毛は背景の色が少し残り、茶色っぽく見えることがある。隙間が影で特に暗いと、薄く残る
+   - 試して採らなかった物: 画像全体を解くマッティング（無地では一番良いが、複雑な背景で輪郭がはっきりした物の誤差が 0.94 → 13）、
+     髪専用のモデル（ViTMatte の重みと RMBG-2.0 は商用利用に制限がある。BiRefNet は CPU で重い）
 
 ---
 
