@@ -63,6 +63,9 @@ assets/        画像・書体（git で管理。動画はキーウィの例だ�
   kiwi-example-before.png / kiwi-example-after.webp … ホーム画面の「写真」の切り抜きの例（1200×900）。
     before は scripts/kiwi/render.mjs で書き出した森の中のキーウィ。after はそれを本番のアプリで切り抜いて保存した
     透過 WebP（手で加工しない）。枠は 4:3
+  try-pottery.jpg … トップの「お試し画像で始める」で開く写真（2000×1500。真ん中の花びんを 1 回タップすると抜ける）。
+    CC0（Igor Ovsyannykov、Wikimedia Commons の「Handmade Terracotta Ceramics (Unsplash).jpg」）。クレジット表記は要らない
+  try-pottery-thumb.webp … そのボタンの小さい絵（96×96）。上の写真の (670, 400) から 660px 四方を縮めたもの
   kiwi-example-before.mp4 / kiwi-example-after.mp4 … ホーム画面の「動画」の切り抜きの例（切り抜き前と、
     本番のアプリで全体の範囲を切り抜いて背景を単色にした結果）。音声なし・5 秒の H.264 MP4。枠は 16:9
     （別の比の動画にするなら site.css の .example-video-frame の aspect-ratio を変える）。
@@ -73,10 +76,10 @@ assets/        画像・書体（git で管理。動画はキーウィの例だ�
 
 ## 更新時のキャッシュ対策（`?v=` の版番号）
 
-CSS・JS は `css/site.css?v=1.12.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
+CSS・JS は `css/site.css?v=1.13.0` のように版番号付きで読み込んでいる（HTML の `<link>` / `<script>` と、
 JS どうしの `import` のすべて）。ブラウザが古い CSS/JS を使い続けて、新旧のファイルが混ざった状態で
 表示されるのを防ぐため。**CSS や JS を変更して配信し直すときは、全ファイルの `?v=` を同じ新しい番号に
-置き換えること**（例: `grep -rl "?v=1.12.0" . | xargs sed -i 's/?v=1.12.0/?v=1.12.1/g'`）。
+置き換えること**（例: `grep -rl "?v=1.13.0" . | xargs sed -i 's/?v=1.13.0/?v=1.13.1/g'`）。
 JS の `import` で番号がそろっていないと、同じファイルが別物として2回読み込まれるので必ず全部そろえる。
 
 ## 書体（丸ゴシック）

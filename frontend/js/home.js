@@ -4,25 +4,19 @@
  *   - 動画(1本)     → handoff.js に保存して video.html へ（js/video/page.js が取り出して範囲の選択から始める）
  * 写真と動画を一緒に選んだとき・動画を2本以上選んだときは、移動せずにエリアの下で選び直してもらう。
  *
- * A/B テスト（js/experiment.js の TRY_BUTTON）: 開いたことを記録し、B なら「お試し画像で始める」ボタンを出す。
- * ボタンは app.html?try=1 へ移るだけ（例の写真の読み込みとアップロードは js/app.js）。
+ * 「お試し画像で始める」ボタンは app.html?try=1 へ移るだけ（お試しの写真の読み込みとアップロードは js/app.js）。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.12.0';
-import { trackVisit } from './visit.js?v=1.12.0';
-import { mountPopout } from './popout.js?v=1.12.0';
-import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.12.0';
+import { saveFiles, saveVideo } from './handoff.js?v=1.13.0';
+import { trackVisit } from './visit.js?v=1.13.0';
+import { mountPopout } from './popout.js?v=1.13.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
 
-// A/B テスト: トップを開いたことを記録し、B にだけお試しボタンを出す
-const tryButtonTest = joinExperiment(TRY_BUTTON);
-tryButtonTest.track('exposure');
-const tryBtn = document.getElementById('start-try');
-
 const zone = document.getElementById('start-zone');
 const input = document.getElementById('start-input');
 const errorEl = document.getElementById('start-error');
+const tryBtn = document.getElementById('start-try');
 
 // 演出: スマホの写真からキーウィが切り抜かれて飛び出し、手前に立つ（1 回だけ。js/popout.js）。
 // 地面の影だけダークモードに合わせる（色そのものは変えない。表示中の切り替えには追従しない）
@@ -76,18 +70,14 @@ async function start(fileList) {
   }
 }
 
-if (tryButtonTest.variant === 'b') {
-  tryBtn.hidden = false;
-  tryBtn.addEventListener('click', () => {
-    tryButtonTest.track('try_click');
-    zone.classList.add('is-busy');
-    tryBtn.disabled = true;
-    popout.finish();
-    kiwi.setPose('run');
-    kiwiEl.classList.add('is-running');
-    location.href = 'app.html?try=1';
-  });
-}
+tryBtn.addEventListener('click', () => {
+  zone.classList.add('is-busy');
+  tryBtn.disabled = true;
+  popout.finish();
+  kiwi.setPose('run');
+  kiwiEl.classList.add('is-running');
+  location.href = 'app.html?try=1';
+});
 
 input.addEventListener('change', () => {
   start(input.files);

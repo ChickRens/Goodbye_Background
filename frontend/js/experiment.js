@@ -8,21 +8,11 @@
  * - 見た目の確認用に、URL に ?ab=a / ?ab=b を付けるとそのタブだけその側を見せ、何も記録しない（?ab=off で戻す）。
  *   本番の計測に混ざらないよう、確認の操作は記録しない。
  *
- * 今のテスト（TRY_BUTTON）: トップに「お試し画像で始める」ボタンを出す（B だけ）。
- * 指標は「トップを開いた人のうち、自分の写真をアップロードした人の割合」。出来事は次の 4 つ:
- *   exposure   … トップ（index.html）を開いた（A も B も。js/home.js）
- *   try_click  … お試しボタンを押した（B だけ。js/home.js）
- *   try_upload … お試し画像のアップロードが成功した（B だけ。js/strip.js）
- *   own_upload … 自分の写真のアップロードが成功した（A も B も、1 枚ごと。js/strip.js）
- * テストを終えたら ENABLED を false にし、勝った側の見た目をそのまま残す（docs/ab-tests.md「終わり方」）。
+ * 今動いているテストは無い（どの画面からも読み込まれていない）。前のテスト（お試し画像ボタン）の結末と、
+ * 次のテストの始め方・終わり方は docs/ab-tests.md。
  */
-import { getClientId } from './client-id.js?v=1.12.0';
-import { postExperimentEvent } from './api.js?v=1.12.0';
-
-export const TRY_BUTTON = {
-  name: 'try-button',
-  enabled: true,
-};
+import { getClientId } from './client-id.js?v=1.13.0';
+import { postExperimentEvent } from './api.js?v=1.13.0';
 
 const PREVIEW_KEY = 'goodbye-background:ab-preview';
 
@@ -67,7 +57,8 @@ function previewVariant() {
 }
 
 /**
- * このブラウザがテストのどちら側か。テストが止まっていれば常に 'a'（今のまま）で、何も記録しない。
+ * このブラウザがテストのどちら側か。experiment は { name, enabled }。
+ * テストが止まっていれば（enabled: false）常に 'a'（今のまま）で、何も記録しない。
  * 戻り値の track(event) で出来事を記録する（確認用に固定しているときは記録しない）。
  */
 export function joinExperiment(experiment) {

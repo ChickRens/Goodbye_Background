@@ -6,31 +6,26 @@
  * 起動時に、リロード前の写真をブラウザ内の保存(js/persist.js)から復元し、
  * ホーム画面で選ばれた写真があれば strip に流し込む。各モジュールの詳細は frontend/README.md を参照。
  *
- * ?try=1（トップの「お試し画像で始める」。A/B テストの B だけ）で開いたら、例の写真（assets/kiwi-example-before.png）を
+ * ?try=1（トップの「お試し画像で始める」）で開いたら、お試しの写真（assets/try-pottery.jpg）を
  * 読み込んで自分で選んだ写真と同じ流れでアップロードし、すぐ切り抜きを試せるようにする。
- * 写真のアップロードが成功するたびに A/B テストの出来事を記録する（お試しは try_upload、それ以外は own_upload）。
  */
-import { createStore } from './store.js?v=1.12.0';
-import { initStrip } from './strip.js?v=1.12.0';
-import { initEditor } from './editor.js?v=1.12.0';
-import { createOriginalSender } from './photo-upload.js?v=1.12.0';
-import { takeFiles } from './handoff.js?v=1.12.0';
-import { showToast } from './toast.js?v=1.12.0';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.12.0';
-import { trackVisit } from './visit.js?v=1.12.0';
-import { mountKiwi } from './kiwi.js?v=1.12.0';
-import { joinExperiment, TRY_BUTTON } from './experiment.js?v=1.12.0';
+import { createStore } from './store.js?v=1.13.0';
+import { initStrip } from './strip.js?v=1.13.0';
+import { initEditor } from './editor.js?v=1.13.0';
+import { createOriginalSender } from './photo-upload.js?v=1.13.0';
+import { takeFiles } from './handoff.js?v=1.13.0';
+import { showToast } from './toast.js?v=1.13.0';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.13.0';
+import { trackVisit } from './visit.js?v=1.13.0';
+import { mountKiwi } from './kiwi.js?v=1.13.0';
 
-const TRY_IMAGE_URL = 'assets/kiwi-example-before.png';
-const TRY_IMAGE_NAME = 'お試し-キーウィ.png';
+const TRY_IMAGE_URL = 'assets/try-pottery.jpg';
+const TRY_IMAGE_NAME = 'お試し-花びん.jpg';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
 
-// A/B テスト（確認用の ?ab= もここで URL から消える）
-const tryButtonTest = joinExperiment(TRY_BUTTON);
-
-// ?try=1 は trackVisit・joinExperiment が URL を整えた後で読む。読んだら消す（リロードで二重に入れない）
+// ?try=1 は trackVisit が URL を整えた後で読む。読んだら消す（リロードで二重に入れない）
 const params = new URLSearchParams(location.search);
 const startWithTry = params.get('try') === '1';
 
@@ -79,7 +74,6 @@ const strip = initStrip({
   clearSavedBtnEl: document.getElementById('strip-clear-saved'),
   onSelect: (localId) => editor.open(localId),
   onClear: () => editor.close(),
-  onUploaded: ({ sample }) => tryButtonTest.track(sample ? 'try_upload' : 'own_upload'),
 });
 
 start();
@@ -119,14 +113,14 @@ async function start() {
   }
 }
 
-/** トップの「お試し画像で始める」から来たとき: 例の写真をアップロードして開き、どこを押せばよいかを伝える */
+/** トップの「お試し画像で始める」から来たとき: お試しの写真をアップロードして開き、どこを押せばよいかを伝える */
 async function startTry() {
   try {
     const res = await fetch(TRY_IMAGE_URL);
     if (!res.ok) throw new Error(String(res.status));
     const blob = await res.blob();
-    strip.handleFiles([new File([blob], TRY_IMAGE_NAME, { type: blob.type || 'image/png' })], { sample: true });
-    showToast({ type: 'info', message: 'お試しの写真です。キーウィをタップしてみましょう' });
+    strip.handleFiles([new File([blob], TRY_IMAGE_NAME, { type: blob.type || 'image/jpeg' })]);
+    showToast({ type: 'info', message: 'お試し写真です。真ん中の花びんをタップしてみましょう' });
   } catch {
     showToast({ type: 'warning', message: 'お試しの写真を読み込めませんでした。写真を選んで始めてください。' });
   }

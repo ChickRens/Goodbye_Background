@@ -5,11 +5,11 @@ import {
   redoEdit,
   saveImage,
   getCompletedImage,
-} from './api.js?v=1.12.0';
-import { uploadPhoto } from './photo-upload.js?v=1.12.0';
-import { createCanvasController } from './canvas.js?v=1.12.0';
-import { showToast } from './toast.js?v=1.12.0';
-import { mountKiwi } from './kiwi.js?v=1.12.0';
+} from './api.js?v=1.13.0';
+import { uploadPhoto } from './photo-upload.js?v=1.13.0';
+import { createCanvasController } from './canvas.js?v=1.13.0';
+import { showToast } from './toast.js?v=1.13.0';
+import { mountKiwi } from './kiwi.js?v=1.13.0';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、

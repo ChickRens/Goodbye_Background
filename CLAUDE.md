@@ -105,8 +105,8 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
   集計は `scripts/utm_report_{postgres,sqlite}.sql`（client_id で usage_records と結び付けて「使ったか」も出す）
 - **A/B テスト**: `POST /track-experiment`（`experiment_routes`。`/track-visit` と同じく `track_usage` の外、常に 204、
   `client-id` が無いと記録しない）。フロントは `frontend/js/experiment.js` の `joinExperiment()`（client-id から側を決める）。
-  今のテストはトップの「お試し画像で始める」（B だけ）。進め方・集計・終わり方は **`docs/ab-tests.md`**。
-  振り分けの確認は `node frontend/js/experiment_selftest.mjs`、見た目の確認は URL に `?ab=b`（記録しない）
+  今動いているテストは無い（お試し画像ボタンのテストは 2026-12-31 に終え、ボタンは全員に出している）。進め方・集計・終わり方は **`docs/ab-tests.md`**。
+  振り分けの確認は `node frontend/js/experiment_selftest.mjs`、テスト中の見た目の確認は URL に `?ab=b`（記録しない）
 - **管理者の分は記録しない**: `ADMIN_TOKEN`（32 文字以上）を `/admin` で入れたブラウザにクッキー `gb_admin` が付き、
   一番外側のミドルウェア `mark_admin` がリクエストに `AdminAccess` の印を付ける。利用ログ（`track_usage`）・`/track-visit`・
   `/track-experiment` は `should_record` で印を見て記録を飛ばす。**新しく DB に記録する処理を足したら、同じく `should_record` を見ること**。
