@@ -25,16 +25,19 @@ use half::f16;
 use image::RgbImage;
 use ndarray::{Array2, Array3, Array4, ArrayD, Ix4};
 use ort::{
-    session::{Session, SessionOutputs, builder::GraphOptimizationLevel},
+    session::{Session, SessionOutputs},
     value::{DynTensor, Tensor, TensorElementType},
 };
 
-use crate::video_cutout::{
-    job::point::{PointLabel, Points},
-    preview::{
-        error::PreviewError,
-        image_math::resize_bilinear_rgb8,
-        segmenter::{DEFAULT_PREVIEW_INPUT_SIZE, PreviewDecoded, PreviewFeatures, PreviewSegmenter},
+use crate::{
+    common::onnx_session::load_onnx_session,
+    video_cutout::{
+        job::point::{PointLabel, Points},
+        preview::{
+            error::PreviewError,
+            image_math::resize_bilinear_rgb8,
+            segmenter::{DEFAULT_PREVIEW_INPUT_SIZE, PreviewDecoded, PreviewFeatures, PreviewSegmenter},
+        },
     },
 };
 
@@ -294,13 +297,8 @@ struct OnnxGraph {
 
 impl OnnxGraph {
     fn load(path: &Path) -> Result<Self, PreviewError> {
-        let load_err = |e: ort::Error| PreviewError::ModelLoad(format!("{}: {e}", path.display()));
-        let session = Session::builder()
-            .map_err(load_err)?
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|e| load_err(e.into()))?
-            .commit_from_file(path)
-            .map_err(load_err)?;
+        let session = load_onnx_session(path)
+            .map_err(|e| PreviewError::ModelLoad(format!("{}: {e}", path.display())))?;
         let input_types = session
             .inputs()
             .iter()

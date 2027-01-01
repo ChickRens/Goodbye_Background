@@ -69,7 +69,7 @@ maintenance/         TtlStore（全ストアの実体）と期限切れ削除ユ
 migrations/{sqlite,postgres}/  利用ログテーブルのマイグレーション（起動時に自動適用。src の外）
 analytics/           利用ログ（usage_tracking）と流入元（visit_tracking。utm 付きの URL で来た訪問 → visit_records）と
                      A/B テスト（experiment_tracking → experiment_events）の記録（mpsc チャネル → バックグラウンドで INSERT）
-common/              エラー定義マクロ（leaf_error! / leaf_detail_error! / parent_error!）
+common/              エラー定義マクロ（leaf_error! / leaf_detail_error! / parent_error!）、ONNX モデルの読み込み（onnx_session）
 ```
 
 マスコットのキーウィはフロントの `frontend/js/kiwi.js`（設計は `frontend/README.md`「キーウィ」）。
@@ -194,6 +194,10 @@ common/              エラー定義マクロ（leaf_error! / leaf_detail_error!
     読み込み → 画像エンコード（`tracker.encode`。前後のフレームに依存しない）→ 追跡（`tracker.track`。フレームの順）→ 合成 → 書き出し。
     `encode` でトラッカーの状態を変えないこと。例外は「そのフレームの番」で出るので、失敗コードは 1 列に並べたときと同じ。
     進捗の通知は `BackgroundNotifier` で裏から送る（フレームの処理から直接 HTTP を待たない）
+
+20. **ONNX モデルは `common/onnx_session.rs` の `load_onnx_session` で読む**（`Session::builder()` を直接使わない）。
+    ONNX Runtime 1.24〜1.27 の定数畳み込みは、起動のときの運で重みを壊す（2027-01-01 に本番で、全ての写真の切り抜きに
+    四角い穴が開いた）ので切ってある。戻してよい条件は docs/ARCHITECTURE.md §8 の 20
 
 ## 既知の問題（修正タスクの候補。詳細と根拠は docs/ARCHITECTURE.md）
 
