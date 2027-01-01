@@ -549,6 +549,11 @@ h1, h2, h3 {
     .start-details .start-zone-limits { margin-left: 0; }
 }
 
+@media (min-width: 1080px) and (min-aspect-ratio: 5/4) {
+    .start { padding: 40px 0; } /* 1520×736 の画面で、いちばん下の「くわしく」まで見える余白 */
+    .start h1 { font-size: 2.5rem; line-height: 1.3; } /* Duolingo の最初の見出し（約 32px）より少し大きく */
+}
+
 .start-error {
     margin: 8px 0 0;
     color: var(--danger-ink);
@@ -585,6 +590,10 @@ h1, h2, h3 {
 
 /* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
 .nobr { display: inline-block; }
+
+/* 例の説明の続きと太字。パソコンの 2 列でだけ出す（スマホでは絵が小さくなりすぎるので、短い説明のまま） */
+.showcase-more { display: none; }
+.showcase-text strong { font-weight: inherit; }
 
 
 .example {
@@ -625,29 +634,31 @@ h1, h2, h3 {
     .example-arrow { transform: none; }
 }
 
-/* パソコン: 文字と絵を同じ幅（1:1）の 2 列にして、2 つめは左右を入れ替える。どちらも大きく見せるため、この節だけ幅を広く使う。
-   幅 1280px 未満や正方形に近い画面では、2 列にすると絵が小さくなるので、上の並び（文字の下に絵）のままにする */
-@media (min-width: 1280px) and (min-aspect-ratio: 5/4) {
-    .section > .wrap { max-width: 1760px; }
+/* パソコン: 文字と絵を同じ幅（1:1）の 2 列にして、2 つめは左右を入れ替える。大きさは Duolingo の例の画面に合わせた
+   （見出し 48px で 1 行・説明は 4 行・左右に余白）。絵は外側に寄せ、端をヘッダーのロゴとお問い合わせにそろえる。
+   幅 1080px 未満や正方形に近い画面では、上の並び（文字の下に絵）のままにする */
+@media (min-width: 1080px) and (min-aspect-ratio: 5/4) {
     .showcase {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         align-items: center;
-        gap: clamp(48px, 5vw, 72px);
+        gap: 16px;
         padding: 48px 0;
     }
     .showcase-reverse .showcase-text { order: 2; }
     .showcase-text { text-align: left; }
-    /* 見出しは文節で 2 行に分け（「何通りでも / 切り抜ける」）、列を埋める大きさにする。大きさは画面の幅に合わせる */
-    .showcase-text h2 { margin-bottom: 32px; font-size: clamp(5rem, 7vw, 8.25rem); line-height: 1.2; }
-    .showcase-text h2 .nobr { display: block; }
-    /* 19em は、いちばん長い文節（18 文字）が 1 行に収まり、次の文節と混ざらずに折れる幅 */
-    .showcase-text p { margin-inline: 0; max-width: 19em; font-size: clamp(1.75rem, 2.3vw, 2.625rem); line-height: 1.6; }
-    /* 絵は上下に積む。132px は絵のほかに要る高さ（上下の余白 48px ずつと矢印） */
+    .showcase-text h2 { margin-bottom: 24px; font-size: 3rem; }
+    /* 23.5em は、いちばん長い行（23 文字）が 1 行に収まる幅 */
+    .showcase-text p { margin-inline: 0; max-width: 23.5em; font-size: 1.25rem; line-height: 1.7; }
     .example-pair {
         grid-template-columns: minmax(0, 1fr);
-        width: min(100%, max(240px, calc((100svh - 132px) / 2 * var(--ratio))));
+        /* 200px は絵のほかに空ける高さ（上下の余白と矢印） */
+        width: min(100%, 420px, max(240px, calc((100svh - 200px) / 2 * var(--ratio))));
+        margin-inline: auto 0;
     }
+    .showcase-reverse .example-pair { margin-inline: 0 auto; }
     .example-arrow { transform: rotate(90deg); }
+    .showcase-more { display: inline; }
+    .showcase-text strong { color: var(--ink); font-weight: 800; }
 }
 
 /* 動画の例の枠 */
