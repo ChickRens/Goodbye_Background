@@ -190,18 +190,18 @@ export function kiwiHopPose(t) {
   };
 }
 
-// くすぐったがり（ホームのキーウィを触ったとき）: きゅっと縮む（0〜0.1 秒）→ 目を「＞」にして体をぷるぷる振り、
+// くすぐったがり（ホームのキーウィを触ったとき）: 小さく縮む（0〜0.1 秒）→ 目を「>」にして体をふるふる振り、
 // 足をばたばたさせる（〜1 秒。だんだん収まる）→ 少し伸びすぎてから戻る。体は地面のあたりから離れない。
 // KIWI_TICKLE_SECONDS 以後は立ち姿
 export const KIWI_TICKLE_SECONDS = 1.25;
 const TICKLE_PRESS = 0.1; // 縮みきる時刻
-const TICKLE_END = 1.0; // ぷるぷるが止まる時刻
+const TICKLE_END = 1.0; // ふるふるが止まる時刻
 const TICKLE_BEATS = 5; // 左右に振る回数
 export function kiwiTicklePose(t) {
   if (t >= KIWI_TICKLE_SECONDS) return kiwiStandPose(t - KIWI_TICKLE_SECONDS);
   const P = restPose(0);
   const press = t < TICKLE_PRESS ? Math.sin((Math.PI / 2) * (t / TICKLE_PRESS)) : Math.max(0, 1 - (t - TICKLE_PRESS) / 0.1);
-  const q = clamp01((t - TICKLE_PRESS) / (TICKLE_END - TICKLE_PRESS)); // ぷるぷるの進み 0〜1
+  const q = clamp01((t - TICKLE_PRESS) / (TICKLE_END - TICKLE_PRESS)); // ふるふるの進み 0〜1
   const e = Math.min(1, q / 0.08) * (1 - q) ** 0.55; // 強さ
   const a = 2 * Math.PI * TICKLE_BEATS * q;
   const w = Math.sin(a) * e;
@@ -279,7 +279,7 @@ function dustSvg(t, run) {
   return out;
 }
 
-// 抜けた羽毛: 触るたびに背中から 5 枚ふわっと上がり、左右に揺れながら落ちて消える。[x, y, 横へ流れる幅, 出る時刻, 大きさ]
+// 抜けたはね: 触るたびに背中から 5 枚ふわっと上がり、左右に動きながら落ちて消える。[x, y, 横へ流れる幅, 出る時刻, 大きさ]
 const FLUFF = [[96, 96, -46, 0.06, 1], [134, 74, -14, 0.1, 0.8], [160, 72, 30, 0.16, 1.05], [78, 122, -62, 0.24, 0.8], [176, 78, 62, 0.34, 0.85]];
 const FLUFF_LIFE = 1.05;
 export const KIWI_FLUFF_SECONDS = 0.34 + FLUFF_LIFE; // 触ってから最後の 1 枚が消えるまで
@@ -373,7 +373,7 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   let visible = true; // まだ観測されていない間は見えている扱い
   let destroyed = false;
   let from = null; // 触られた瞬間の姿（tickle の初めの TICKLE_BLEND 秒だけ使う）
-  let fluffs = []; // 舞っている羽毛。1 つ = 触ってからの秒数（続けて触ると重なる）
+  let fluffs = []; // 舞っているはね。1 つ = 触ってからの秒数（続けて触ると重なる）
 
   container.classList.add('kiwi');
   container.innerHTML = kiwiSvg({ pose: cur, t: 0, facing, ground, id: `kiwi-${++mountCount}` });
@@ -459,7 +459,7 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
       from = poseNow();
       cur = 'tickle';
       t = 0;
-      fluffs = [...fluffs, 0].slice(-4); // 連打しても羽毛は 4 回分まで
+      fluffs = [...fluffs, 0].slice(-4); // 連打してもはねは 4 回分まで
       render();
       schedule();
     },
