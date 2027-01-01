@@ -11,13 +11,13 @@ const SIZES = [
   { width: 320, height: 568, min: 160 },
   { width: 375, height: 667, min: 220 },
   { width: 390, height: 664, min: 220 }, // iPhone の Safari で上下のバーが出ているとき
-  { width: 768, height: 1024, min: 400 },
-  { width: 844, height: 340, min: 220 }, // 横向きのスマホ
-  { width: 900, height: 880, min: 340 },
-  { width: 1024, height: 768, min: 240 },
+  { width: 768, height: 1024, min: 450 },
+  { width: 844, height: 340, min: 200 }, // 横向きのスマホ（高さが足りないので、1 画面に収まるほうを優先する）
+  { width: 900, height: 880, min: 360 },
+  { width: 1024, height: 768, min: 400 },
   { width: 1366, height: 768, min: 340 },
   { width: 1520, height: 736, min: 400 },
-  { width: 1920, height: 1080, min: 400 },
+  { width: 1920, height: 1080, min: 500 },
   { width: 1366, height: 320, min: 340, fits: false },
 ];
 
