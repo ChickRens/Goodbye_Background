@@ -19,15 +19,17 @@
  * アップロードは手順にせず裏で進め、進み具合は送信に要る「背景色」の手順で初めて出す。
  * ホーム画面で動画が選ばれていれば、起動時に受け取って範囲の選択から始める（js/handoff.js）。
  */
-import { createVideoJob, startVideoJob } from '../api.js?v=1.13.0';
-import { takeVideo } from '../handoff.js?v=1.13.0';
-import { showToast } from '../toast.js?v=1.13.0';
-import { clampRange, captureFrame, formatMs, MAX_CLIP_MS } from './range.js?v=1.13.0';
-import { createFrameSet } from './frame_set.js?v=1.13.0';
-import { formatFrameTime, MAX_FRAMES } from './frames.js?v=1.13.0';
-import { putWithProgress } from './upload.js?v=1.13.0';
-import { toJobTime, trimForUpload } from './trim.js?v=1.13.0';
-import { pollJob } from './job.js?v=1.13.0';
+import { createVideoJob, startVideoJob } from '../api.js?v=1.14.0';
+import { takeVideo } from '../handoff.js?v=1.14.0';
+import { DOWNLOAD_DONE_MESSAGE, saveFile } from '../save-file.js?v=1.14.0';
+import { showToast } from '../toast.js?v=1.14.0';
+import { clampRange, captureFrame, formatMs, MAX_CLIP_MS } from './range.js?v=1.14.0';
+import { createFrameSet } from './frame_set.js?v=1.14.0';
+import { fetchVideo, videoFileName } from './download.js?v=1.14.0';
+import { formatFrameTime, MAX_FRAMES } from './frames.js?v=1.14.0';
+import { putWithProgress } from './upload.js?v=1.14.0';
+import { toJobTime, trimForUpload } from './trim.js?v=1.14.0';
+import { pollJob } from './job.js?v=1.14.0';
 import {
   apiErrorMessage,
   failureMessage,
@@ -35,9 +37,9 @@ import {
   refundMessage,
   remainingMessage,
   SERVER_RESTARTED_MESSAGE,
-} from './messages.js?v=1.13.0';
-import { mountKiwi } from '../kiwi.js?v=1.13.0';
-import { trackVisit } from '../visit.js?v=1.13.0';
+} from './messages.js?v=1.14.0';
+import { mountKiwi } from '../kiwi.js?v=1.14.0';
+import { trackVisit } from '../visit.js?v=1.14.0';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
@@ -104,8 +106,6 @@ const el = {
   jobStatus: $('job-status'),
   jobProgress: $('job-progress'),
   jobKiwiEl: $('job-kiwi'),
-  selectKiwiEl: $('select-kiwi'),
-  doneKiwiEl: $('done-kiwi'),
   jobFailure: $('job-failure'),
   jobDone: $('job-done'),
   resultVideo: $('result-video'),
@@ -133,6 +133,8 @@ function initialState() {
     upload: null, // putWithProgress の { promise, abort }
     uploadBlob: null, // 送るもの（選んだ範囲だけ切り出した動画。切り出せなければ元のファイル）
     offsetMs: 0, // 送る動画の時刻 0 が元の動画の何ミリ秒か（切り出していなければ 0。trim.js）
+    downloading: false, // できあがった動画を受け取っている間
+    pageDownloadFailed: false, // ページでは受け取れなかった。以後はブラウザのダウンロードに任せる
     queuedSince: null, // 準備中（GPU の起動待ち）になった時刻（Date.now）。経過時間の表示に使う
   };
 }
@@ -632,10 +634,6 @@ const meterKiwi = mountKiwi(el.jobKiwiEl, {
   ground: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
 });
 
-// 動画を選ぶ前の選択エリアで立って待つキーウィと、完成の欄で跳ねるキーウィ（隠れている間は kiwi.js が止める）
-mountKiwi(el.selectKiwiEl, { pose: 'stand' });
-const doneKiwi = mountKiwi(el.doneKiwiEl, { pose: 'stand' });
-
 // phase がキーウィを走らせる書き出しの間（queued〜finishing）か
 const EXPORT_PHASES = new Set(['queued', 'downloading', 'tracking', 'finishing']);
 
@@ -645,8 +643,6 @@ let lastKiwiPhase; // undefined = まだ何も扱っていない（resetAll の 
 /** 結果の上のキーウィを phase に合わせる。書き出しの間は走り、failed・lost はしょんぼり、それ以外（done を含む）は隠す */
 function showMeterKiwi(phase) {
   if (phase === lastKiwiPhase) return;
-  // 書き出しの途中から完成に変わったときだけ、完成の欄のキーウィを跳ねさせる（開き直して完成済みを見るときは跳ねない）
-  if (phase === 'done' && EXPORT_PHASES.has(lastKiwiPhase)) doneKiwi.setPose('hop');
   lastKiwiPhase = phase;
   if (EXPORT_PHASES.has(phase)) {
     meterKiwi.setPose('run');
@@ -729,6 +725,51 @@ function showLost() {
 
 el.restartBtn.addEventListener('click', () => resetAll());
 
+// ---------- 6'. ダウンロード ----------
+
+el.downloadLink.addEventListener('click', (evt) => {
+  // ページで受け取れないと分かった後と、別のタブで開く操作（Ctrl・Shift・Cmd）は、普通のリンクのまま
+  if (state.pageDownloadFailed || evt.ctrlKey || evt.shiftKey || evt.metaKey) return;
+  evt.preventDefault();
+  downloadResult();
+});
+
+/**
+ * 動画を全部受け取ってから保存し、そこで初めて「完了しました」と出す。
+ * 途中で「別の動画を切り抜く」を押されても、頼まれた動画は最後まで受け取って保存する（ボタンには次の動画の状態を出す）。
+ */
+async function downloadResult() {
+  if (state.downloading) return;
+  const current = state;
+  const url = el.downloadLink.href;
+  const setLabel = (text) => { if (state === current) el.downloadLink.textContent = text; };
+
+  current.downloading = true;
+  el.downloadLink.setAttribute('aria-disabled', 'true');
+  setLabel('ダウンロード中');
+  try {
+    const blob = await fetchVideo(url, (ratio) => setLabel(`ダウンロード中 ${Math.floor(ratio * 100)}%`));
+    saveFile(blob, videoFileName(url));
+    showToast({ type: 'success', message: DOWNLOAD_DONE_MESSAGE });
+  } catch (err) {
+    console.warn('[video] ページでは受け取れなかったので、ブラウザのダウンロードに任せます', err);
+    current.pageDownloadFailed = true;
+  } finally {
+    current.downloading = false;
+    if (state === current) resetDownloadButton();
+  }
+  if (!current.pageDownloadFailed) return;
+  // リンクを代わりに開けるのは、押してから数秒の間だけ（それより後はブラウザがポップアップとして止める）
+  if (state === current && navigator.userActivation?.isActive) el.downloadLink.click();
+  else if (state === current) showToast({ type: 'warning', message: 'ダウンロードできませんでした。もう一度「ダウンロード」を押してください' });
+  else showToast({ type: 'danger', message: '前の動画をダウンロードできませんでした' }); // もう押すボタンが無い
+}
+
+function resetDownloadButton() {
+  el.downloadLink.textContent = 'ダウンロード';
+  el.downloadLink.removeAttribute('aria-disabled');
+}
+
 // ---------- やり直し ----------
 
 /** 1 本の動画についての状態と画面を最初に戻す（残り回数は残す） */
@@ -753,6 +794,7 @@ function resetAll() {
   el.resultTitle.textContent = '切り抜いています';
   jobView = 'tap';
   el.downloadLink.href = '#';
+  resetDownloadButton();
   preview.reset();
   el.picker.hidden = true;
   el.pickerVideo.removeAttribute('src');
