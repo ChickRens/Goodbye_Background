@@ -206,7 +206,10 @@ export function moved({ before, scope, ignore, helpers }) {
  *   examples  例ごとの高さ（画面より何 px 高いか）と、絵 1 枚の幅、文字の組と絵の組の幅、見出しの大きさと行数（確認は spec 側で決める）
  */
 export function onePerScreen() {
-  const vh = window.innerHeight;
+  // 常に上に出ているヘッダーの下が、例を見せられる高さ（固定しない低い画面では画面の高さそのまま）
+  const header = document.querySelector('.site-header');
+  const headerPx = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().height : 0;
+  const vh = window.innerHeight - headerPx;
   const top = (el) => el.getBoundingClientRect().top + window.scrollY;
   const bottom = (el) => el.getBoundingClientRect().bottom + window.scrollY;
   const shown = [...document.querySelectorAll('.showcase')].filter((el) => !el.hidden);

@@ -83,6 +83,25 @@ a:hover { color: var(--accent-text-hover); }
     min-height: 72px;
 }
 
+/* トップだけ、スクロールしてもヘッダーを常に上に出す（写真・動画の画面の .app-header と同じ）。
+   z-index は「くわしく」のカード（2）とキーウィ（1）より手前。どちらもヘッダーの下を通る。
+   --header-height（72px + 下の線 1px）は、下の .showcase の高さと、Tab で移動した先がヘッダーに隠れないための scroll-padding が使う。
+   横向きのスマホなど高さ 480px 以下の画面では固定しない（画面の 2 割をふさぎ、例が 1 画面に収まらなくなる） */
+.home { --header-height: 0px; }
+
+@media (min-height: 481px) {
+    .home {
+        --header-height: calc(73px + env(safe-area-inset-top, 0px));
+        scroll-padding-top: var(--header-height);
+    }
+    .home .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+}
+
 /* ロゴ: キーウィの絵 + 主役の色の太字（Duolingo のロゴと同じく、キャラと書体でブランドを見せる） */
 .wordmark {
     display: inline-flex;
@@ -561,14 +580,14 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-/* 例と特徴。1 画面に 1 つずつ見せる: 1 つの高さを画面と同じにして、中身を上下の真ん中に置く。
+/* 例と特徴。1 画面に 1 つずつ見せる: 1 つの高さを、画面から上のヘッダーを引いた高さにして、中身を上下の真ん中に置く。
    入りきらない低い画面では、切らずに高さのほうを伸ばす。スクロールは普通のまま（吸い付かせない）。
    svh（スマホのアドレスバーが出ているときの高さ）なので、バーが出ていても 1 画面に収まる */
 .showcase {
     display: grid;
     align-content: center;
     gap: 24px;
-    min-height: 100svh;
+    min-height: calc(100svh - var(--header-height));
     padding: clamp(12px, 4svh, 24px) 0;
 }
 
@@ -601,13 +620,13 @@ h1, h2, h3 {
 }
 
 /* 切り抜き前 → 後の組。縦長の画面では上下に積み、2 枚と文字が 1 画面に収まるいちばん大きい幅にする。
-   284px は絵のほかに要る高さ（見出し・説明・矢印・余白。文字がいちばん多く折れる幅 320px で測った） */
+   --room は絵のほかに要る高さ（見出し・説明・矢印・余白。文字がいちばん多く折れる幅 320px で測った） */
 .example-pair {
     display: grid;
     justify-items: center;
     align-items: center;
     gap: 8px;
-    width: min(100%, max(160px, calc((100svh - 284px) / 2 * var(--ratio))));
+    width: min(100%, max(160px, calc((100svh - var(--header-height) - var(--room)) / 2 * var(--ratio))));
     margin-inline: auto;
 }
 
@@ -616,9 +635,9 @@ h1, h2, h3 {
     aspect-ratio: var(--ratio);
 }
 
-#example-photo { --ratio: 4 / 3; }
+#example-photo { --ratio: 4 / 3; --room: 254px; }
 /* キーウィの動画は横長（16:9）なので、切り取らずに収まる比にする */
-#example-video { --ratio: 16 / 9; }
+#example-video { --ratio: 16 / 9; --room: 284px; }
 
 .example-arrow {
     color: var(--ink-muted);
@@ -629,7 +648,7 @@ h1, h2, h3 {
 @media (orientation: landscape) {
     .example-pair {
         grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-        width: min(100%, max(480px, calc((100svh - 200px) * 2 * var(--ratio))));
+        width: min(100%, max(480px, calc((100svh - var(--header-height) - 200px) * 2 * var(--ratio))));
     }
     .example-arrow { transform: none; }
 }
@@ -651,8 +670,8 @@ h1, h2, h3 {
     .showcase-text p { margin-inline: 0; max-width: 23.5em; font-size: 1.25rem; line-height: 1.7; }
     .example-pair {
         grid-template-columns: minmax(0, 1fr);
-        /* 200px は絵のほかに空ける高さ（上下の余白と矢印） */
-        width: min(100%, 420px, max(240px, calc((100svh - 200px) / 2 * var(--ratio))));
+        /* 160px は絵のほかに空ける高さ（上下の余白と矢印） */
+        width: min(100%, 420px, max(240px, calc((100svh - var(--header-height) - 160px) / 2 * var(--ratio))));
         margin-inline: auto 0;
     }
     .showcase-reverse .example-pair { margin-inline: 0 auto; }
