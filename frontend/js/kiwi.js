@@ -27,6 +27,8 @@ const DUST_LIFE = 0.42; // 土ぼこりが消えるまでの秒数
 const BLINK_PERIOD = 2.6;
 const BLINK_LEN = 0.14;
 
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+
 // 小数 1 桁に丸める（SVG の文字列を短く、毎回同じにする）
 const f = (n) => Math.round(n * 10) / 10;
 
@@ -188,6 +190,39 @@ export function kiwiHopPose(t) {
   };
 }
 
+// くすぐったがり（ホームのキーウィを触ったとき）: きゅっと縮む（0〜0.1 秒）→ 目を「＞」にして体をぷるぷる振り、
+// 足をばたばたさせる（〜1 秒。だんだん収まる）→ 少し伸びすぎてから戻る。体は地面のあたりから離れない。
+// KIWI_TICKLE_SECONDS 以後は立ち姿
+export const KIWI_TICKLE_SECONDS = 1.25;
+const TICKLE_PRESS = 0.1; // 縮みきる時刻
+const TICKLE_END = 1.0; // ぷるぷるが止まる時刻
+const TICKLE_BEATS = 5; // 左右に振る回数
+export function kiwiTicklePose(t) {
+  if (t >= KIWI_TICKLE_SECONDS) return kiwiStandPose(t - KIWI_TICKLE_SECONDS);
+  const P = restPose(0);
+  const press = t < TICKLE_PRESS ? Math.sin((Math.PI / 2) * (t / TICKLE_PRESS)) : Math.max(0, 1 - (t - TICKLE_PRESS) / 0.1);
+  const q = clamp01((t - TICKLE_PRESS) / (TICKLE_END - TICKLE_PRESS)); // ぷるぷるの進み 0〜1
+  const e = Math.min(1, q / 0.08) * (1 - q) ** 0.55; // 強さ
+  const a = 2 * Math.PI * TICKLE_BEATS * q;
+  const w = Math.sin(a) * e;
+  const lq = clamp01((t - TICKLE_END) / (KIWI_TICKLE_SECONDS - TICKLE_END));
+  const back = Math.sin(2 * Math.PI * lq) * (1 - lq); // 伸びすぎて戻る
+  P.lean = 13 * w + 3 * press;
+  P.headRot = -19 * Math.sin(a - 0.9) * e + 10 * press; // 頭と尻尾は体から少し遅れる
+  P.headY = -4 * Math.abs(Math.sin(a - 0.5)) * e + 9 * press;
+  P.tail = 30 * Math.sin(a * 2 - 0.6) * e - 14 * press;
+  P.bodyY = -7 * Math.abs(w);
+  P.sy = 1 - 0.17 * press + 0.05 * Math.abs(w) + 0.05 * back;
+  P.sx = 1 + 0.14 * press - 0.03 * Math.abs(w) - 0.03 * back;
+  P.feet = STAND_FEET.map((ft, k) => {
+    const up = Math.max(0, k ? w : -w); // 片足ずつ上げる
+    return { x: ft.x + 3 * up, y: ft.y - 20 * up, rot: -16 * up };
+  });
+  P.up = 0.25 * Math.abs(w);
+  P.blink = t > 0.04 && t < TICKLE_END - 0.02 ? 1 : 0;
+  return P;
+}
+
 // しょんぼり: 0.55 秒で立ち姿から体がしぼみ、うつむき（少し行き過ぎて戻る）、尻尾が下がり、目が半分閉じる。
 // その後は形はそのままで、遅い呼吸だけする（目は時刻でまばたきしない）
 export function kiwiSadPose(t) {
@@ -210,7 +245,9 @@ export function kiwiSadPose(t) {
 }
 
 // pose の名前 → 計算（土ぼこりは run だけ）
-const POSES = { stand: kiwiStandPose, run: kiwiPose, hop: kiwiHopPose, sad: kiwiSadPose };
+const POSES = { stand: kiwiStandPose, run: kiwiPose, hop: kiwiHopPose, sad: kiwiSadPose, tickle: kiwiTicklePose };
+// 1 回だけの動きの長さ。終わると mountKiwi が自分で立ち姿に戻す
+const ONCE = { hop: KIWI_HOP_SECONDS, tickle: KIWI_TICKLE_SECONDS };
 const poseAt = (pose, t) => (POSES[pose] || kiwiStandPose)(t);
 
 // 目。b は閉じ具合 0〜1。b > 0.85 は閉じた目（> の形の線）
@@ -242,6 +279,36 @@ function dustSvg(t, run) {
   return out;
 }
 
+// 抜けた羽毛: 触るたびに背中から 5 枚ふわっと上がり、左右に揺れながら落ちて消える。[x, y, 横へ流れる幅, 出る時刻, 大きさ]
+const FLUFF = [[96, 96, -46, 0.06, 1], [134, 74, -14, 0.1, 0.8], [160, 72, 30, 0.16, 1.05], [78, 122, -62, 0.24, 0.8], [176, 78, 62, 0.34, 0.85]];
+const FLUFF_LIFE = 1.05;
+export const KIWI_FLUFF_SECONDS = 0.34 + FLUFF_LIFE; // 触ってから最後の 1 枚が消えるまで
+// t = 触ってからの秒数
+function fluffSvg(t) {
+  let out = '';
+  for (const [x, y, drift, start, size] of FLUFF) {
+    const p = (t - start) / FLUFF_LIFE;
+    if (p < 0 || p > 1) continue;
+    const sway = Math.sin(p * 8 + x);
+    const rise = 92 * (1 - (1 - Math.min(1, p / 0.35)) ** 2);
+    const px = x + drift * Math.sqrt(p) + 10 * sway;
+    const py = y - rise + 74 * Math.max(0, p - 0.35) ** 1.2;
+    const scale = size * Math.min(1, p / 0.12);
+    out += `<path d="M-15 0 Q-4 -10 15 -1 Q-3 9 -15 0 Z" transform="translate(${f(px)} ${f(py)}) rotate(${f(-20 + 38 * sway)}) scale(${f(scale * 100) / 100})" fill="${C.streak}" opacity="${f((1 - p ** 4) * 100) / 100}"/>`;
+  }
+  return out;
+}
+
+// 2 つの姿の間（x: 0〜1）。まばたきは行き先のまま
+function mixPose(A, B, x) {
+  const m = (a, b) => a + (b - a) * x;
+  const out = { blink: B.blink };
+  for (const n of ['bodyY', 'sx', 'sy', 'lean', 'headY', 'headRot', 'tail', 'up']) out[n] = m(A[n], B[n]);
+  out.feet = B.feet.map((ft, i) => ({ x: m(A.feet[i].x, ft.x), y: m(A.feet[i].y, ft.y), rot: m(A.feet[i].rot, ft.rot) }));
+  return out;
+}
+const TICKLE_BLEND = 0.07; // 触られた瞬間の姿からつなぐ秒数
+
 // 部品ごとの transform（kiwiSvg の初期描画と mountKiwi の毎フレーム更新で同じ式を使う）
 const upperTransform = (P) => `translate(0 ${f(P.bodyY)}) rotate(${f(P.lean)} ${PIVOT[0]} ${PIVOT[1]}) translate(${PIVOT[0]} ${PIVOT[1]}) scale(${f(P.sx * 1000) / 1000} ${f(P.sy * 1000) / 1000}) translate(${-PIVOT[0]} ${-PIVOT[1]})`;
 const headTransform = (P) => `translate(0 ${f(P.headY)}) rotate(${f(P.headRot)} ${HEAD.cx} ${f(HEAD.cy + HEAD.r)})`;
@@ -253,7 +320,7 @@ const shadowRx = (P) => f(70 - 22 * P.up);
 const shoe = (k, ft) =>
   `<g data-part="foot${k}" transform="${footTransform(ft)}"><rect x="-7.2" y="-14.4" width="14.4" height="14.4" rx="5.4" fill="${C.orange}"/><ellipse cx="9" cy="-4" rx="9" ry="4.5" fill="${C.orange}"/></g>`;
 
-// その時刻の姿の <svg> 文字列。pose: 'stand' | 'run' | 'hop' | 'sad'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
+// その時刻の姿の <svg> 文字列。pose: 'stand' | 'run' | 'hop' | 'sad' | 'tickle'、facing: 1（右向き）| -1（左向き）、ground: 'light' | 'dark'（影の色）
 // id は SVG 内の id（clipPath）の接頭辞。1 ページに複数匹置くときは匹ごとに変える（同じ id が重なると、
 // 隠れた方を参照して切り抜きが外れることがある）。既定のままなら同じ時刻は同じ文字列になる。
 // 部品の <g data-part="..."> の transform を毎フレーム書き換えて動かす（mountKiwi）。
@@ -266,7 +333,7 @@ export function kiwiSvg({ pose = 'stand', t = 0, facing = 1, ground = 'light', i
   const shadowFill = ground === 'dark' ? C.shadowDark : C.shadowLight;
   const body = [
     `<ellipse data-part="shadow" cx="150" cy="253" rx="${shadowRx(P)}" ry="7" fill="${shadowFill}"${run.shadowOn ? '' : ' display="none"'}/>`,
-    `<g data-part="dust">${running ? dustSvg(t, run) : ''}</g>`,
+    `<g data-part="dust">${running ? dustSvg(t, run) : pose === 'tickle' ? fluffSvg(t) : ''}</g>`,
     shoe(0, P.feet[0]),
     `<g data-part="upper" transform="${upper}">`,
     `<g data-part="tail" transform="${tailTransform(P)}" fill="${C.body}"><circle cx="65.2" cy="156.7" r="13.5"/><circle cx="71.9" cy="137.8" r="10.8"/><circle cx="71.9" cy="175.6" r="10.8"/></g>`,
@@ -296,7 +363,7 @@ let mountCount = 0; // 匹ごとに clipPath の id を変えるための通し�
 //   - prefers-reduced-motion: reduce … 何も予約しない（立ち姿・目を開けたまま。setPose も無視）
 //   - タブが裏（document.hidden）／画面の外（IntersectionObserver が isIntersecting: false）… 予約しない。戻ると続きから
 // 時刻は rAF のタイムスタンプの差を足し上げる（止まっていた間は進まない）。setPose の時点を t=0 にする。
-// 'hop'（喜びジャンプ）は KIWI_HOP_SECONDS 秒で終わると自分で 'stand' に戻る。'sad'（しょんぼり）は setPose で変えるまで続く。
+// 'hop'（喜びジャンプ）・'tickle'（くすぐったがり）は終わると自分で 'stand' に戻る。'sad'（しょんぼり）は setPose で変えるまで続く。
 export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'light' } = {}) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = reduced ? 'stand' : pose;
@@ -305,6 +372,8 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   let rafId = null;
   let visible = true; // まだ観測されていない間は見えている扱い
   let destroyed = false;
+  let from = null; // 触られた瞬間の姿（tickle の初めの TICKLE_BLEND 秒だけ使う）
+  let fluffs = []; // 舞っている羽毛。1 つ = 触ってからの秒数（続けて触ると重なる）
 
   container.classList.add('kiwi');
   container.innerHTML = kiwiSvg({ pose: cur, t: 0, facing, ground, id: `kiwi-${++mountCount}` });
@@ -314,8 +383,13 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   let lastEye = el.eye.innerHTML;
   let lastDust = el.dust.innerHTML;
 
-  function render() {
+  function poseNow() {
     const P = poseAt(cur, t);
+    return from && t < TICKLE_BLEND ? mixPose(from, P, t / TICKLE_BLEND) : P;
+  }
+
+  function render() {
+    const P = poseNow();
     el.upper.setAttribute('transform', upperTransform(P));
     el.head.setAttribute('transform', headTransform(P));
     el.tail.setAttribute('transform', tailTransform(P));
@@ -325,7 +399,7 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
     el.shadow.setAttribute('rx', shadowRx(P));
     const eye = eyeSvg(P.blink);
     if (eye !== lastEye) { el.eye.innerHTML = eye; lastEye = eye; }
-    const dust = cur === 'run' ? dustSvg(t, KIWI_RUN) : '';
+    const dust = cur === 'run' ? dustSvg(t, KIWI_RUN) : fluffs.map(fluffSvg).join('');
     if (dust !== lastDust) { el.dust.innerHTML = dust; lastDust = dust; }
   }
 
@@ -334,10 +408,12 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
   function frame(ts) {
     rafId = null;
     if (!canRun()) { last = null; return; }
-    if (last !== null) t += (ts - last) / 1000;
+    const dt = last !== null ? (ts - last) / 1000 : 0;
+    t += dt;
     last = ts;
-    // 跳ね終わったら続けて立つ（t は立ってからの経過に引き直す）
-    if (cur === 'hop' && t >= KIWI_HOP_SECONDS) { cur = 'stand'; t -= KIWI_HOP_SECONDS; }
+    if (fluffs.length) fluffs = fluffs.map((age) => age + dt).filter((age) => age < KIWI_FLUFF_SECONDS);
+    // 1 回だけの動きが終わったら続けて立つ（t は立ってからの経過に引き直す）
+    if (ONCE[cur] && t >= ONCE[cur]) { t -= ONCE[cur]; cur = 'stand'; }
     render();
     schedule();
   }
@@ -370,10 +446,24 @@ export function mountKiwi(container, { pose = 'stand', facing = 1, ground = 'lig
       if (destroyed || reduced || next === cur) return;
       cur = next;
       t = 0;
+      from = null;
+      fluffs = [];
       last = null;
       render();
       schedule();
     },
+    // 触られた: くすぐったがる。くすぐったがっている途中なら、今の姿からつないで頭からやり直す。
+    // 走る・跳ねる・しょんぼりの間は何もしない
+    tickle() {
+      if (destroyed || reduced || (cur !== 'stand' && cur !== 'tickle')) return;
+      from = poseNow();
+      cur = 'tickle';
+      t = 0;
+      fluffs = [...fluffs, 0].slice(-4); // 連打しても羽毛は 4 回分まで
+      render();
+      schedule();
+    },
+    get pose() { return cur; },
     destroy() {
       if (destroyed) return;
       destroyed = true;
