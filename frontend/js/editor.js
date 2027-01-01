@@ -5,11 +5,11 @@ import {
   redoEdit,
   saveImage,
   getCompletedImage,
-} from './api.js?v=1.13.0';
-import { uploadPhoto } from './photo-upload.js?v=1.13.0';
-import { createCanvasController } from './canvas.js?v=1.13.0';
-import { showToast } from './toast.js?v=1.13.0';
-import { mountKiwi } from './kiwi.js?v=1.13.0';
+} from './api.js?v=1.14.0';
+import { uploadPhoto } from './photo-upload.js?v=1.14.0';
+import { createCanvasController } from './canvas.js?v=1.14.0';
+import { showToast } from './toast.js?v=1.14.0';
+import { DOWNLOAD_DONE_MESSAGE, saveFile } from './save-file.js?v=1.14.0';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、
@@ -50,7 +50,7 @@ const EXTENSION_BY_MIME = {
   'image/jpeg': 'jpg',
 };
 
-export function initEditor({ store, elements, originals, onSaved = () => {} }) {
+export function initEditor({ store, elements, originals, onOpened = () => {}, onSaved = () => {} }) {
   const {
     canvasEl,
     modeButtons,
@@ -59,7 +59,6 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     saveBtn,
     saveBgEl,
     statusEl,
-    kiwiEl,
     emptyHintEl,
     editorSectionEl,
   } = elements;
@@ -74,12 +73,9 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
   let statusText = '';
   // setStatus を呼ぶたびに増える番号。遅れて文言を消すタイマーが、新しい表示を消さないために使う
   let statusSeq = 0;
-  // 読み込み・保存の待ち時間に下のバーで走るキーウィ。画像の上の帯には出さない（オーナー判断 2026-12-13）。
-  // 保存の完了は、成功のトーストのキーウィが跳ねて知らせる（js/toast.js）
-  mountKiwi(kiwiEl, { pose: 'run' });
   // 「保存しました」を出しておく時間
   const SAVED_STATUS_MS = 1000;
-  // オーナー判断（2026-12-13）: 編集画面の帯にはキーウィを出さない（待ち時間・保存完了とも。文言だけ）
+  // 編集画面にはキーウィを出さない（帯は 2026-12-13、下の操作の欄は 2027-01-01 のオーナー判断）。待ち時間も文言だけ
 
   // 編集中の操作(タップ・元に戻す等)が期限切れで失敗した写真。送り直したときにその旨を伝える
   const expiredDuringEdit = new Set();
@@ -153,7 +149,7 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
       session = store.getSession(localId);
     }
 
-    setStatus('画像を読み込み中…', { wait: true });
+    setStatus('画像を読み込み中…');
 
     let url = null;
     let adopted = false;
@@ -185,6 +181,7 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
       // 元画像の薄い表示（既にあるBlob URLを再利用、通信不要）。待たずに進める
       controller.loadOriginalImage(latest.thumbUrl, isStale(localId));
       setStatus('');
+      onOpened(latest); // ここからタップできる
     } catch (err) {
       if (localId === currentLocalId) {
         setStatus('');
@@ -340,13 +337,13 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     // 押した時点の選択で保存する（待っている間に切り替えても、この保存は変わらない）
     const background = saveBgEl.querySelector('input:checked').value;
     store.updateSession(localId, { busy: true, status: 'saving' });
-    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）', { wait: true });
+    setStatus('保存用の画像を作成中…（元の解像度で作るので少し時間がかかります）');
     try {
       // 保存は元の写真から作る。裏で送っている途中なら、終わるのを待つ（js/photo-upload.js）
       if (session.originalPending) await originals.ensure(localId);
       const { imageId: completedImageId } = await saveImage(session.sessionId, background);
       store.updateSession(localId, { touchedAt: Date.now() });
-      setStatus('ダウンロード準備中…', { wait: true });
+      setStatus('ダウンロード準備中…');
       const blob = await getCompletedImage(completedImageId);
 
       // 保存中に別の画像へ切り替えられていても、ファイルはできているのでダウンロードする
@@ -357,8 +354,8 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
         // 少し出してから帯を消す。その間に別の表示に変わっていたら（別の写真・再保存など）消さない
         setTimeout(() => { if (seq === statusSeq) setStatus(''); }, SAVED_STATUS_MS);
       }
-      showToast({ type: 'success', message: fileName ? `${fileName} の保存が完了しました` : '保存が完了しました' });
-      triggerDownload(blob, fileName);
+      showToast({ type: 'success', message: DOWNLOAD_DONE_MESSAGE });
+      saveFile(blob, savedFileName(blob, fileName));
       onSaved({ sample: session.sample });
     } catch (err) {
       if (localId === currentLocalId) setStatus('');
@@ -378,19 +375,11 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     }
   }
 
-  function triggerDownload(blob, originalFileName) {
-    const url = URL.createObjectURL(blob);
+  function savedFileName(blob, originalFileName) {
     const baseName = originalFileName ? originalFileName.replace(/\.[^./\\]+$/, '') : 'image';
     // 拡張子はサーバーが返した実際の形式に合わせる（中身がWebPなのに .png にしない）
     const extension = EXTENSION_BY_MIME[blob.type] || 'webp';
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${baseName}_cropped.${extension}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // ダウンロード開始直後に取り消すとブラウザによっては失敗するので少し待つ
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return `${baseName}_cropped.${extension}`;
   }
 
   /**
@@ -406,7 +395,7 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     // 編集中の操作が期限切れで失敗した場合（handleExpired）は、その操作が反映されていないことを必ず伝える
     const lostAction = expiredDuringEdit.delete(localId);
     store.updateSession(localId, { busy: true });
-    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…', { wait: true });
+    if (localId === currentLocalId) setStatus('時間が経ったため、写真を送り直しています…');
     try {
       const { sessionId, imageId, originalPending } = await uploadPhoto(session.file);
       store.updateSession(localId, {
@@ -455,11 +444,9 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     }
   }
 
-  // wait: true の間（読み込み・保存の待ち時間）だけ、下のバーでキーウィを走らせる
-  function setStatus(text, { wait = false } = {}) {
+  function setStatus(text) {
     statusSeq += 1;
     statusText = text;
-    kiwiEl.hidden = !(wait && text);
     renderStatus();
   }
 
@@ -482,7 +469,6 @@ export function initEditor({ store, elements, originals, onSaved = () => {} }) {
     controller.reset();
     statusText = '';
     statusEl.textContent = '';
-    kiwiEl.hidden = true;
     editorSectionEl.hidden = true;
     emptyHintEl.hidden = false;
   }

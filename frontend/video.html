@@ -9,12 +9,12 @@
 <meta name="robots" content="noindex, follow" />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.13.0" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.13.0" />
-<link rel="stylesheet" href="css/style.css?v=1.13.0" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.13.0" />
-<link rel="stylesheet" href="css/video.css?v=1.13.0" />
-<link rel="stylesheet" href="css/kiwi.css?v=1.13.0" />
+<link rel="stylesheet" href="css/tokens.css?v=1.14.0" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.14.0" />
+<link rel="stylesheet" href="css/style.css?v=1.14.0" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.14.0" />
+<link rel="stylesheet" href="css/video.css?v=1.14.0" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.14.0" />
 <link rel="icon" type="image/png" href="video-favicon.png" />
 <link rel="apple-touch-icon" href="video-favicon.png" />
 </head>
@@ -62,8 +62,6 @@
       <div class="vstage-item" data-views="select">
         <input id="video-file" type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" hidden />
         <button id="select-btn" type="button" class="vselect">
-          <!-- 動画が無い間に立って待つキーウィ（飾り。js/video/page.js） -->
-          <span id="select-kiwi" class="vselect-kiwi kiwi" aria-hidden="true"></span>
           <span class="vselect-title">動画を選ぶ</span>
           <span class="vselect-note">MP4・MOV／200MB まで</span>
         </button>
@@ -218,9 +216,9 @@
         <p id="job-status" class="vjob-status" role="status" aria-live="polite"></p>
         <p id="job-failure" class="valert" role="alert" hidden></p>
         <div id="job-done" class="vdone" hidden>
-          <!-- 完成したら跳ねて喜ぶキーウィ（飾り）。結果の動画の大きさは変えないよう、ステージではなくこの欄に置く -->
-          <span id="done-kiwi" class="vdone-kiwi kiwi" aria-hidden="true"></span>
-          <a id="download-link" class="primary-btn vdownload" href="#" download target="_blank" rel="noopener">ダウンロード</a>
+          <!-- 押すとページの中に受け取ってから保存する（js/video/page.js）。受け取れないときは、普通のリンクとして開く。
+               進み具合（%）が変わるたびに読み上げないよう、aria-live を切る -->
+          <a id="download-link" class="primary-btn vdownload" href="#" download target="_blank" rel="noopener" aria-live="off">ダウンロード</a>
           <p class="vnote">ダウンロードできるのは 10 分間です。</p>
         </div>
         <div class="vpanel-actions">
@@ -254,6 +252,6 @@
   </main>
 </div>
 
-<script type="module" src="js/video/page.js?v=1.13.0"></script>
+<script type="module" src="js/video/page.js?v=1.14.0"></script>
 </body>
 </html>
