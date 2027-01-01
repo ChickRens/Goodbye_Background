@@ -321,7 +321,7 @@ h1, h2, h3 {
 .start-error { grid-area: error; }
 
 /* 演出の舞台（js/popout.js が正方形にし、中にスマホと手前のキーウィを割合で置く）。ここでは幅だけ決める。
-   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは受けない */
+   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは手前のキーウィだけが受ける */
 .start-stage {
     width: calc(min(30svh, 220px) / 0.92);
     margin: 16px auto 0;
@@ -484,10 +484,19 @@ h1, h2, h3 {
 .start-try:disabled { cursor: progress; opacity: 0.7; }
 
 /* 演出で飛び出して手前に立つキーウィ（js/popout.js が作る #start-kiwi）。位置・幅は popout.js が舞台に対する割合で書く。
-   スマホの絵より手前に描く。クリックは受けない */
+   スマホの絵より手前に描く。触れるのは、着地した後のキーウィの形（[data-part="hit"]）の上だけ。
+   押すとどこかへ移る物ではないので、カーソルは矢印のまま */
 .start .start-kiwi {
     pointer-events: none;
     z-index: 1;
+}
+
+.start .start-kiwi [data-part="hit"] {
+    pointer-events: auto;
+    touch-action: manipulation; /* 続けて押しても拡大しない（スクロールはできる） */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /* 選んだら右へ走って出ていく（home.js が popout の finish() の後に is-running を付ける） */
