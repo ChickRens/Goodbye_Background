@@ -28,6 +28,7 @@
 //! 命名: `_` 始まりのメソッドは内部ヘルパー（Python 風の慣習。Rust としては非標準）。
 
 use std::{
+    path::Path,
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -35,12 +36,13 @@ use std::{
 use image::{DynamicImage, ImageBuffer};
 use ndarray::{Array1, Array2, Array3, Array4, ArrayView3, ArrayView4, Ix3, Ix4};
 use ort::{
-    session::{Session, SessionOutputs, builder::GraphOptimizationLevel},
+    session::{Session, SessionOutputs},
     value::{PrimitiveTensorElementType, TensorRef, TensorValueType, Value},
 };
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 
 use crate::{
+    common::onnx_session::load_onnx_session,
     image_cutout::editing::segmenter::{
         error::{SegmenterLoadingError, SegmenterModelError, SegmenterRuntimeError},
         foreground_colors::ForegroundColors,
@@ -107,12 +109,7 @@ impl Sam2Segmenter {
     }
 
     fn build_session(path: String) -> Result<Session, SegmenterModelError> {
-        Ok(Session::builder()
-            .map_err(|e| SegmenterModelError::ModelLoadError(e.to_string()))?
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|e| SegmenterModelError::ModelLoadError(e.to_string()))?
-            .commit_from_file(path)
-            .map_err(|e| SegmenterModelError::ModelLoadError(e.to_string())))?
+        load_onnx_session(Path::new(&path)).map_err(|e| SegmenterModelError::ModelLoadError(e.to_string()))
     }
 
     fn _tensor_to_array4<OutputType>(onnx_output: &SessionOutputs, name: &str) -> Array4<OutputType>
