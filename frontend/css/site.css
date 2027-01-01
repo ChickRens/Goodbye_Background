@@ -628,11 +628,17 @@ h1, h2, h3 {
     }
     .showcase-reverse .showcase-text { order: 2; }
     .showcase-text { text-align: left; }
-    /* 見出しは列の幅いっぱいの 1 行（「何通りでも切り抜ける」の 10 文字）。大きさは画面の幅に合わせる */
-    .showcase-text h2 { margin-bottom: 28px; font-size: clamp(3.25rem, 4.2vw, 4.75rem); line-height: 1.25; }
-    /* 23.5em は、2 行目の「背景を…置き換えます。」が 1 行に収まり、写真の説明の「作れます。」だけが次の行に残らない幅 */
-    .showcase-text p { margin-inline: 0; max-width: 23.5em; font-size: clamp(1.375rem, 1.75vw, 1.875rem); }
-    .example-pair { width: 100%; }
+    /* 見出しは文節で 2 行に分け（「何通りでも / 切り抜ける」）、列を埋める大きさにする。大きさは画面の幅に合わせる */
+    .showcase-text h2 { margin-bottom: 32px; font-size: clamp(5rem, 7vw, 8.25rem); line-height: 1.2; }
+    .showcase-text h2 .nobr { display: block; }
+    /* 19em は、いちばん長い文節（18 文字）が 1 行に収まり、次の文節と混ざらずに折れる幅 */
+    .showcase-text p { margin-inline: 0; max-width: 19em; font-size: clamp(1.75rem, 2.3vw, 2.625rem); line-height: 1.6; }
+    /* 絵は上下に積む。132px は絵のほかに要る高さ（上下の余白 48px ずつと矢印） */
+    .example-pair {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, max(240px, calc((100svh - 132px) / 2 * var(--ratio))));
+    }
+    .example-arrow { transform: rotate(90deg); }
 }
 
 /* 動画の例の枠 */
