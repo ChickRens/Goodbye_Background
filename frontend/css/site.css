@@ -616,21 +616,22 @@ h1, h2, h3 {
     .example-arrow { transform: none; }
 }
 
-/* パソコン: 文字と絵を 2 列にして、2 つめは左右を入れ替える。絵を大きく見せるため、この節だけ幅を広く使う。
+/* パソコン: 文字と絵を同じ幅（1:1）の 2 列にして、2 つめは左右を入れ替える。どちらも大きく見せるため、この節だけ幅を広く使う。
    幅 1280px 未満や正方形に近い画面では、2 列にすると絵が小さくなるので、上の並び（文字の下に絵）のままにする */
 @media (min-width: 1280px) and (min-aspect-ratio: 5/4) {
     .section > .wrap { max-width: 1760px; }
     .showcase {
-        grid-template-columns: 410px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         align-items: center;
         gap: clamp(48px, 5vw, 72px);
         padding: 48px 0;
     }
-    .showcase-reverse { grid-template-columns: minmax(0, 1fr) 410px; }
     .showcase-reverse .showcase-text { order: 2; }
     .showcase-text { text-align: left; }
-    .showcase-text h2 { margin-bottom: 24px; }
-    .showcase-text p { margin-inline: 0; }
+    /* 見出しは列の幅いっぱいの 1 行（「何通りでも切り抜ける」の 10 文字）。大きさは画面の幅に合わせる */
+    .showcase-text h2 { margin-bottom: 28px; font-size: clamp(3.25rem, 4.2vw, 4.75rem); line-height: 1.25; }
+    /* 23.5em は、2 行目の「背景を…置き換えます。」が 1 行に収まり、写真の説明の「作れます。」だけが次の行に残らない幅 */
+    .showcase-text p { margin-inline: 0; max-width: 23.5em; font-size: clamp(1.375rem, 1.75vw, 1.875rem); }
     .example-pair { width: 100%; }
 }
 

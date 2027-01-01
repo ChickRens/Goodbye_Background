@@ -203,7 +203,7 @@ export function moved({ before, scope, ignore, helpers }) {
  * ホームの例（.showcase）が「1 画面に 1 つ」になっているか。
  * それぞれの例を画面の上端にそろえたとして、次を調べる。
  *   problems  1 画面に満たない・中身がはみ出す・別の例が同じ画面に見えている・絵に枠線がある・角が丸くない
- *   examples  例ごとの高さ（画面より何 px 高いか）と、絵 1 枚の幅（大きさの確認は spec 側で決める）
+ *   examples  例ごとの高さ（画面より何 px 高いか）と、絵 1 枚の幅、文字の組と絵の組の幅、見出しの大きさと行数（確認は spec 側で決める）
  */
 export function onePerScreen() {
   const vh = window.innerHeight;
@@ -232,7 +232,17 @@ export function onePerScreen() {
       if (border.some((w) => w > 0)) problems.push(`${name}: ${photo.className} に枠線がある（${border.join(' ')}px）`);
       if (parseFloat(cs.borderTopLeftRadius) < 16) problems.push(`${name}: ${photo.className} の角が丸くない`);
     }
-    return { name, overPx: Math.round(height - vh), photoWidths: photos.map((p) => Math.round(p.getBoundingClientRect().width)) };
+    const h2 = el.querySelector('h2');
+    const width = (sel) => Math.round(el.querySelector(sel).getBoundingClientRect().width);
+    return {
+      name,
+      overPx: Math.round(height - vh),
+      photoWidths: photos.map((p) => Math.round(p.getBoundingClientRect().width)),
+      textGroup: width('.showcase-text'),
+      pictureGroup: width('.example'),
+      headingPx: parseFloat(getComputedStyle(h2).fontSize),
+      headingLines: Math.round(h2.getBoundingClientRect().height / parseFloat(getComputedStyle(h2).lineHeight)),
+    };
   });
   return { problems, examples };
 }
