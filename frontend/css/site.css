@@ -206,13 +206,11 @@ a:hover { color: var(--accent-text-hover); }
     background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
-/* 例の枠: Duolingo のカードと同じく、太めのグレーの枠と下だけ太いふち・大きめの角丸 */
+/* 例の絵: 大きめの角丸だけ。枠線や下だけ太いふちは付けない（ボタンと同じ形になり、押せる物に見える） */
 .photo {
     margin: 0;
     overflow: hidden;
     border-radius: 16px;
-    border: 2px solid var(--line);
-    border-bottom-width: 4px;
     background-color: var(--surface);
 }
 
@@ -236,12 +234,9 @@ h1, h2, h3 {
     text-wrap: balance;
 }
 
+/* 上下の余白は中の .showcase が画面の高さで持つ。下だけ、最後の 1 行とフッターの間をあける */
 .section {
-    padding: 88px 0;
-}
-
-@media (min-width: 860px) {
-    .section { padding: 144px 0; }
+    padding-bottom: 48px;
 }
 
 .section + .section {
@@ -552,14 +547,16 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-/* 例と特徴の行。スマホは文字が上・例が下、パソコンは 2 列で、2 行目は左右を入れ替える */
+/* 例と特徴。1 画面に 1 つずつ見せる: 1 つの高さを画面と同じにして、中身を上下の真ん中に置く。
+   入りきらない低い画面では、切らずに高さのほうを伸ばす。スクロールは普通のまま（吸い付かせない）。
+   svh（スマホのアドレスバーが出ているときの高さ）なので、バーが出ていても 1 画面に収まる */
 .showcase {
     display: grid;
-    gap: 32px;
-    align-items: center;
+    align-content: center;
+    gap: 24px;
+    min-height: 100svh;
+    padding: clamp(12px, 4svh, 24px) 0;
 }
-
-.showcase + .showcase { margin-top: 88px; }
 
 /* 見出しは Duolingo の「free. fun. effective.」と同じく、大きく太く主役の色で。本文はグレーで 1 行を短く */
 .showcase-text h2 {
@@ -571,47 +568,82 @@ h1, h2, h3 {
 }
 .showcase-text p { margin: 0; max-width: 26em; font-size: var(--fs-lead); color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
 
-/* スマホでは Duolingo と同じく、見出しと説明を真ん中にそろえる */
-@media (max-width: 859.98px) {
-    .showcase-text,
-    .showcase + p { text-align: center; }
-    .showcase-text p { margin-inline: auto; }
-}
+/* 文字の下に絵を積むときは Duolingo のスマホ表示と同じく、見出しと説明を真ん中にそろえる（2 列のときは下で左寄せに戻す） */
+.showcase-text { text-align: center; }
+.showcase-text p { margin-inline: auto; }
 
-.showcase + p { margin-top: 88px; }
+.showcase + p { margin: 0; text-align: center; }
 
 /* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
 .nobr { display: inline-block; }
 
-@media (min-width: 860px) {
-    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 96px; }
-    .showcase-text h2 { margin-bottom: 24px; }
-    .showcase + .showcase { margin-top: 144px; }
-    .showcase + p { margin-top: 144px; }
-    .showcase-reverse .showcase-text { order: 2; }
-}
 
 .example {
     margin: 0;
 }
 
+/* 切り抜き前 → 後の組。縦長の画面では上下に積み、2 枚と文字が 1 画面に収まるいちばん大きい幅にする。
+   284px は絵のほかに要る高さ（見出し・説明・矢印・余白。文字がいちばん多く折れる幅 320px で測った） */
 .example-pair {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: center;
     align-items: center;
     gap: 8px;
+    width: min(100%, max(160px, calc((100svh - 284px) / 2 * var(--ratio))));
+    margin-inline: auto;
 }
+
+.example-pair .photo {
+    width: 100%;
+    aspect-ratio: var(--ratio);
+}
+
+#example-photo { --ratio: 4 / 3; }
+/* キーウィの動画は横長（16:9）なので、切り取らずに収まる比にする */
+#example-video { --ratio: 16 / 9; }
 
 .example-arrow {
     color: var(--ink-muted);
+    transform: rotate(90deg); /* 絵は右向きの矢印。上下に積むときは下へ向ける */
 }
 
-#example-photo .photo { aspect-ratio: 4 / 3; }
+/* 横長の画面では、前と後を左右に並べる（200px は絵のほかに要る高さ） */
+@media (orientation: landscape) {
+    .example-pair {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        width: min(100%, max(480px, calc((100svh - 200px) * 2 * var(--ratio))));
+    }
+    .example-arrow { transform: none; }
+}
 
-/* 動画の例の枠。キーウィの例は横長（16:9）なので、切り取らずに収まる比にする */
+/* パソコン: 文字と絵を同じ幅（1:1）の 2 列にして、2 つめは左右を入れ替える。どちらも大きく見せるため、この節だけ幅を広く使う。
+   幅 1280px 未満や正方形に近い画面では、2 列にすると絵が小さくなるので、上の並び（文字の下に絵）のままにする */
+@media (min-width: 1280px) and (min-aspect-ratio: 5/4) {
+    .section > .wrap { max-width: 1760px; }
+    .showcase {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: clamp(48px, 5vw, 72px);
+        padding: 48px 0;
+    }
+    .showcase-reverse .showcase-text { order: 2; }
+    .showcase-text { text-align: left; }
+    /* 見出しは文節で 2 行に分け（「何通りでも / 切り抜ける」）、列を埋める大きさにする。大きさは画面の幅に合わせる */
+    .showcase-text h2 { margin-bottom: 32px; font-size: clamp(5rem, 7vw, 8.25rem); line-height: 1.2; }
+    .showcase-text h2 .nobr { display: block; }
+    /* 19em は、いちばん長い文節（18 文字）が 1 行に収まり、次の文節と混ざらずに折れる幅 */
+    .showcase-text p { margin-inline: 0; max-width: 19em; font-size: clamp(1.75rem, 2.3vw, 2.625rem); line-height: 1.6; }
+    /* 絵は上下に積む。132px は絵のほかに要る高さ（上下の余白 48px ずつと矢印） */
+    .example-pair {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, max(240px, calc((100svh - 132px) / 2 * var(--ratio))));
+    }
+    .example-arrow { transform: rotate(90deg); }
+}
+
+/* 動画の例の枠 */
 .example-video-frame {
     position: relative;
-    aspect-ratio: 16 / 9;
     background: var(--surface);
 }
 
