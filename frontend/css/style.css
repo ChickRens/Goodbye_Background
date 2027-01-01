@@ -13,6 +13,8 @@
     --radius-sm: 6px;
     --radius-md: 8px;
     --radius-lg: 12px;
+    --radius-panel: 20px; /* PC の編集画面の面（ヘッダー・編集する所・手順など） */
+    --panel-gap: 8px;     /* その面と面のすき間。直線の代わりに、このすき間で分ける */
 
     --touch-target: 44px;
 
@@ -835,6 +837,42 @@ button {
     #save-btn {
         flex: 1;
         justify-content: center;
+    }
+}
+
+/* ---------- PC: 直線ではなく、角の丸い面とすき間で分ける（動画の画面は video.css） ----------
+   写真と、それを編集するボタン（残す／消す・元に戻す・保存など）は 1 つの面に入れ、間を空けない。
+   ヘッダーは色を変えず、下の角だけを丸くする。スマホは幅が狭いので、今までどおり線で分ける */
+@media (min-width: 900px) {
+    .app-header {
+        border-bottom: 0;
+        border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    }
+
+    /* 写真が無い間の入口（.dropzone）は 1 つだけなので、地の色は変えない */
+    #app:has(.editor:not([hidden])) {
+        background: var(--ground);
+    }
+
+    .strip-wrap {
+        margin: var(--panel-gap) var(--panel-gap) 0;
+        border-bottom: 0;
+        border-radius: var(--radius-panel);
+    }
+
+    .editor {
+        margin: var(--panel-gap);
+        border-radius: var(--radius-panel);
+        background: var(--surface);
+    }
+
+    .edit-canvas-wrap,
+    .edit-bottom-bar {
+        background: transparent;
+    }
+
+    .edit-bottom-bar {
+        border-top: 0;
     }
 }
 

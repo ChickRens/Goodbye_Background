@@ -9,7 +9,7 @@
  *
  * 名前は、終わった A/B テスト（お試し画像ボタン）の時のまま続けている。ボタンはいつも出しているので、側は必ず b。
  */
-import { postExperimentEvent } from './api.js?v=1.14.0';
+import { postExperimentEvent } from './api.js?v=1.15.0';
 
 export function trackTry(event) {
   postExperimentEvent({ experiment: 'try-button', variant: 'b', event });

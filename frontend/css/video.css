@@ -5,7 +5,8 @@
 
    レイアウト（今の手順だけを出す。どれを出すかは js/video/page.js の renderView）:
    - スマホ（縦長・900px 未満）: 進み具合 → ステージ → 操作パネル の縦並び。進むボタン・切り抜きの操作は画面の下に固定
-   - PC（横長・900px 以上）: 左にステージ（その下に切り抜きの操作）、右に進み具合と操作パネル。画面の高さちょうどに収める
+   - PC（横長・900px 以上）: 左にステージ（その下に切り抜きの操作）、右に進み具合と操作パネル。画面の高さちょうどに収める。
+     直線ではなく、角の丸い面とすき間（--panel-gap）で分ける。ステージと切り抜きの操作は 1 つの面にして、間を空けない
    ========================================================== */
 
 /* style.css の #app は画面の高さに固定（写真のアプリ用）。動画ページのスマホでは縦に伸ばしてスクロールさせる */
@@ -815,10 +816,13 @@
     #app:has(.vpage) {
         height: 100vh;
         height: 100dvh;
+        background: var(--ground); /* 面と面のすき間に見える色 */
     }
 
     .vpage {
         min-height: 0;
+        padding: var(--panel-gap);
+        column-gap: var(--panel-gap); /* 縦のすき間は .vpanel の margin-top。row-gap にすると、ステージと操作の間も空く */
         grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px);
         grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
@@ -832,7 +836,14 @@
         min-height: 0;
         overflow: hidden;
         border: 0;
+        border-radius: var(--radius-panel);
+        background: var(--surface);
         padding: var(--space-5);
+    }
+
+    /* 切り抜きの手順では、すぐ下の操作（.vtools）と 1 つの面に見せる */
+    .vpage[data-view="tap"] .vstage {
+        border-radius: var(--radius-panel) var(--radius-panel) 0 0;
     }
 
     .vstage-item {
@@ -853,6 +864,7 @@
     .vselect {
         max-width: 640px;
         min-height: 360px;
+        background: var(--bg); /* ステージの面と同じ色だと沈むので、少し変える */
     }
 
     .frame-panel canvas {
@@ -863,7 +875,7 @@
        .vplayer の 100dvh - 140px のままだと動画が大きすぎ、上下がステージ（overflow: hidden）からはみ出して
        タイトルとボタンが見えず、選ぶ画面から戻れなくなった（2026-11-19。「次へ」も点も押せなくなる） */
     .frame-picker .vplayer {
-        max-height: calc(100dvh - 360px);
+        max-height: calc(100dvh - 376px);
     }
 
     /* PC では左の列の一番下（フレームの真下）に置く。固定はしない */
@@ -871,21 +883,22 @@
         position: static;
         padding: var(--space-3) var(--space-5);
         background: var(--surface);
-        border-top: 1px solid var(--line);
+        border-top: 0;
+        border-radius: 0 0 var(--radius-panel) var(--radius-panel);
     }
 
     .vpage-head,
     .vpanel {
         background: var(--surface);
-        border-left: 1px solid var(--line);
+        border-radius: var(--radius-panel);
     }
 
     .vpage-head {
         padding: var(--space-5) var(--space-5) var(--space-4);
-        border-bottom: 1px solid var(--line);
     }
 
     .vpanel {
+        margin-top: var(--panel-gap);
         min-height: 0;
         overflow-y: auto;
         padding: var(--space-5) var(--space-5) 0;
