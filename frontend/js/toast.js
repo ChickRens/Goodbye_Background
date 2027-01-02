@@ -12,7 +12,7 @@
  * danger だけはアイコンの代わりに、しょんぼりしたキーウィを出す（success のキーウィは 2027-01-01 のオーナー判断で外した）。
  * キーウィは飾り（aria-hidden）。カードが消えるときに destroy する。
  */
-import { mountKiwi } from './kiwi.js?v=1.16.2';
+import { mountKiwi } from './kiwi.js?v=1.16.3';
 
 /**
  * mask-image をインラインスタイルとして直接設定する。

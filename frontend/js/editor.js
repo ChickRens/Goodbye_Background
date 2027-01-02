@@ -5,11 +5,11 @@ import {
   redoEdit,
   saveImage,
   getCompletedImage,
-} from './api.js?v=1.16.2';
-import { uploadPhoto } from './photo-upload.js?v=1.16.2';
-import { createCanvasController } from './canvas.js?v=1.16.2';
-import { showToast } from './toast.js?v=1.16.2';
-import { DOWNLOAD_DONE_MESSAGE, saveFile } from './save-file.js?v=1.16.2';
+} from './api.js?v=1.16.3';
+import { uploadPhoto } from './photo-upload.js?v=1.16.3';
+import { createCanvasController } from './canvas.js?v=1.16.3';
+import { showToast } from './toast.js?v=1.16.3';
+import { DOWNLOAD_DONE_MESSAGE, saveFile } from './save-file.js?v=1.16.3';
 
 /**
  * 画面には常に1枚分の大きな編集エリア（canvas+ツールバー）だけがあり、

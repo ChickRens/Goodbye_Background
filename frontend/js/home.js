@@ -6,10 +6,10 @@
  *
  * 「お試し画像で始める」ボタンは app.html?try=1 へ移るだけ（お試しの写真の読み込みとアップロードは js/app.js）。
  */
-import { saveFiles, saveVideo } from './handoff.js?v=1.16.2';
-import { trackVisit } from './visit.js?v=1.16.2';
-import { mountPopout } from './popout.js?v=1.16.2';
-import { trackTry } from './try-usage.js?v=1.16.2';
+import { saveFiles, saveVideo } from './handoff.js?v=1.16.3';
+import { trackVisit } from './visit.js?v=1.16.3';
+import { mountPopout } from './popout.js?v=1.16.3';
+import { trackTry } from './try-usage.js?v=1.16.3';
 
 // 流入元（utm 付きの URL）の記録。下の処理が URL を書き換える前に呼ぶ
 trackVisit();
