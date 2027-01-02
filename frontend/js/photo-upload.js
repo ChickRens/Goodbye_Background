@@ -1,4 +1,4 @@
-import { uploadImage, uploadOriginalImage } from './api.js?v=1.16.1';
+import { uploadImage, uploadOriginalImage } from './api.js?v=1.16.2';
 
 /**
  * 写真のアップロード。大きな写真は、ブラウザで縮小した画像を先に送ってすぐタップできるようにし、

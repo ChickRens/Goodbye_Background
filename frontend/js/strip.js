@@ -1,6 +1,6 @@
-import { uploadPhoto } from './photo-upload.js?v=1.16.1';
-import { createLocalId } from './id.js?v=1.16.1';
-import { showToast } from './toast.js?v=1.16.1';
+import { uploadPhoto } from './photo-upload.js?v=1.16.2';
+import { createLocalId } from './id.js?v=1.16.2';
+import { showToast } from './toast.js?v=1.16.2';
 
 /**
  * アップロードの入口は2つある。

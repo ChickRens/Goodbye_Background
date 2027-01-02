@@ -11,8 +11,8 @@
  * 今動いているテストは無い（どの画面からも読み込まれていない）。前のテスト（お試し画像ボタン）の結末と、
  * 次のテストの始め方・終わり方は docs/ab-tests.md。
  */
-import { getClientId } from './client-id.js?v=1.16.1';
-import { postExperimentEvent } from './api.js?v=1.16.1';
+import { getClientId } from './client-id.js?v=1.16.2';
+import { postExperimentEvent } from './api.js?v=1.16.2';
 
 const PREVIEW_KEY = 'goodbye-background:ab-preview';
 

@@ -21,10 +21,10 @@
 <ul id="results"></ul>
 <p id="summary"></p>
 <script type="module">
-  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.16.1';
-  import { POPOUT_TIMES, popoutState, popoutJumpPos, phoneSvg, mountPopout } from './popout.js?v=1.16.1';
+  import { KIWI_RUN, KIWI_VIEWBOX, KIWI_HOP_SECONDS, KIWI_IDLE_FIRST, kiwiPose, kiwiStandPose, kiwiHopPose, kiwiSadPose, kiwiSvg, mountKiwi } from './kiwi.js?v=1.16.2';
+  import { POPOUT_TIMES, popoutState, popoutJumpPos, phoneSvg, mountPopout } from './popout.js?v=1.16.2';
 
-  import { KIWI_TICKLE_SECONDS, KIWI_FLUFF_SECONDS, kiwiTicklePose } from './kiwi.js?v=1.16.1';
+  import { KIWI_TICKLE_SECONDS, KIWI_FLUFF_SECONDS, kiwiTicklePose } from './kiwi.js?v=1.16.2';
 
   // mountKiwi 用の偽物: rAF は手で進める（予約中の本数を数える）、matchMedia・IntersectionObserver も差し替える
   function withFake(opts, fn) {
@@ -178,7 +178,7 @@
     ['動きを減らす設定では最初から最後の場面で、rAF を予約しない', () => withFake({ reduced: true }, ({ el, pending }) => { const p = mountPopout(el, { ground: 'light' }); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 0]],
     ['演出の途中でタブを裏にすると最後の場面になる', () => withFake({}, ({ el, step, pending, setHidden }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(1000); setHidden(true); document.dispatchEvent(new Event('visibilitychange')); const r = [...finalScene(el, p), ...atLanding(p), pending()]; p.destroy(); return r; }), [true, true, true, true, true, '', 0]],
     ['触れる範囲は着地してから 1 つだけ付く。画面の中のキーウィには付かない', () => withFake({}, ({ el, step }) => { const p = mountPopout(el, { ground: 'light' }); const n = () => el.querySelectorAll('[data-part="hit"]').length; step(0); step(2500); const before = n(); step(3100); p.finish(); const r = [before, n(), p.kiwiEl.querySelectorAll('[data-part="hit"]').length]; p.destroy(); return r; }), [0, 1, 1]],
-    ['押すとくすぐったがる。マウスは乗せただけでも動くが、タッチは乗せた（指が入った）だけでは動かない', () => withFake({}, ({ el }) => { const p = mountPopout(el, { ground: 'light' }); p.finish(); const hit = el.querySelector('[data-part="hit"]'); const enter = (pointerType) => hit.dispatchEvent(new PointerEvent('pointerenter', { pointerType })); enter('touch'); const a = p.kiwi.pose; enter('mouse'); const b = p.kiwi.pose; p.kiwi.setPose('stand'); hit.dispatchEvent(new MouseEvent('click')); const c = p.kiwi.pose; p.destroy(); return [a, b, c]; }), ['stand', 'tickle', 'tickle']],
+    ['押すとくすぐったがる。マウスを乗せた・動かしただけ、指が触れただけでは動かない', () => withFake({}, ({ el }) => { const p = mountPopout(el, { ground: 'light' }); p.finish(); const hit = el.querySelector('[data-part="hit"]'); for (const pointerType of ['mouse', 'touch']) for (const type of ['pointerover', 'pointerenter', 'pointermove']) hit.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true })); for (const type of ['mouseover', 'mouseenter', 'mousemove']) hit.dispatchEvent(new MouseEvent(type, { bubbles: true })); const before = p.kiwi.pose; hit.dispatchEvent(new MouseEvent('click')); const after = p.kiwi.pose; p.destroy(); return [before, after]; }), ['stand', 'tickle']],
     ['動きを減らす設定では触れる範囲を付けない', () => withFake({ reduced: true }, ({ el }) => { const p = mountPopout(el, { ground: 'light' }); const r = el.querySelectorAll('[data-part="hit"]').length; p.destroy(); return r; }), 0],
     ['destroy(): rAF が 0 本、舞台の中が空', () => withFake({}, ({ el, step, pending }) => { const p = mountPopout(el, { ground: 'light' }); step(0); step(2500); p.destroy(); p.destroy(); const r = [pending(), el.innerHTML]; step(2600); return [...r, pending()]; }), [0, '', 0]],
   ];
