@@ -132,10 +132,10 @@ a:hover { color: var(--accent-text-hover); }
     .wordmark::before { width: 36px; height: 36px; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 440px) {
     .wordmark { gap: 6px; font-size: 0.95rem; }
     .wordmark::before { width: 24px; height: 24px; }
-    /* ロゴ・切り替え・お問い合わせの間を詰めて、幅 320〜360px でも右端がはみ出さないようにする */
+    /* ロゴ・切り替え・お問い合わせの間を詰めて、幅 320〜440px でも右端がはみ出さないようにする */
     .site-header .wrap { gap: 8px; }
     .site-header .header-nav { gap: 4px; }
 }

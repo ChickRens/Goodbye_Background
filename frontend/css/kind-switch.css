@@ -38,8 +38,9 @@
 }
 
 /* 押せる高さは 32px だが、ヘッダーの中なので周りの余白と合わせて指で押せる大きさになる。
-   狭い画面では、ロゴ・切り替え・お問い合わせを1行に収めるために少し詰める */
-@media (max-width: 420px) {
+   狭い画面では、ロゴ・切り替え・お問い合わせを1行に収めるために少し詰める。
+   境目の幅は、測った必要な幅から決めている（frontend/README.md の「モバイル対応で意識したこと」）。文言や文字の大きさを変えたら測り直す */
+@media (max-width: 440px) {
     .kind-switch a {
         padding: 0 10px;
         font-size: 0.8rem;
@@ -51,7 +52,7 @@
     .kind-switch a {
         padding: 0 8px;
     }
-    /* 下の「幅 400px 以下」の min-width: 32px より後から効くように、親を付けて強くしている */
+    /* 下の「幅 500px 以下」の min-width: 32px より後から効くように、親を付けて強くしている */
     .header-nav .contact-link,
     .app-header-nav .contact-link {
         min-width: 28px;
@@ -69,7 +70,7 @@
     display: none;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 500px) {
     .contact-link {
         min-width: 32px;
         min-height: 32px;

@@ -10,16 +10,16 @@
  * 読み込んで自分で選んだ写真と同じ流れでアップロードし、すぐ切り抜きを試せるようにする。
  * お試しの写真が開いた・保存された・自分の写真が選ばれたことは js/try-usage.js で記録する。
  */
-import { createStore } from './store.js?v=1.16.0';
-import { initStrip } from './strip.js?v=1.16.0';
-import { initEditor } from './editor.js?v=1.16.0';
-import { createOriginalSender } from './photo-upload.js?v=1.16.0';
-import { takeFiles } from './handoff.js?v=1.16.0';
-import { showToast } from './toast.js?v=1.16.0';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.16.0';
-import { trackVisit } from './visit.js?v=1.16.0';
-import { mountKiwi } from './kiwi.js?v=1.16.0';
-import { trackTry } from './try-usage.js?v=1.16.0';
+import { createStore } from './store.js?v=1.16.1';
+import { initStrip } from './strip.js?v=1.16.1';
+import { initEditor } from './editor.js?v=1.16.1';
+import { createOriginalSender } from './photo-upload.js?v=1.16.1';
+import { takeFiles } from './handoff.js?v=1.16.1';
+import { showToast } from './toast.js?v=1.16.1';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.16.1';
+import { trackVisit } from './visit.js?v=1.16.1';
+import { mountKiwi } from './kiwi.js?v=1.16.1';
+import { trackTry } from './try-usage.js?v=1.16.1';
 
 const TRY_IMAGE_URL = 'assets/try-pottery.jpg';
 const TRY_IMAGE_NAME = 'お試し-花びん.jpg';

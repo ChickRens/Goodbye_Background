@@ -99,7 +99,7 @@ button {
     white-space: nowrap;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 440px) {
     .app-header-nav { gap: var(--space-2); }
     .app-header-nav .app-header-link { font-size: 0.8rem; }
     .app-header:has(.app-header-nav) h1 { font-size: 0.95rem; }
@@ -130,7 +130,7 @@ button {
 
 .app-home-link { white-space: nowrap; }
 
-@media (max-width: 420px) {
+@media (max-width: 440px) {
     .app-home-link { gap: 6px; }
     .app-home-link::before { width: 22px; height: 22px; }
 }
