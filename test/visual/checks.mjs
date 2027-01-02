@@ -198,3 +198,54 @@ export function moved({ before, scope, ignore, helpers }) {
   });
   return found;
 }
+
+/**
+ * ホームの例（.showcase）が「1 画面に 1 つ」になっているか。
+ * それぞれの例を画面の上端にそろえたとして、次を調べる。
+ *   problems  1 画面に満たない・中身がはみ出す・別の例が同じ画面に見えている・絵に枠線がある・角が丸くない
+ *   examples  例ごとの高さ（画面より何 px 高いか）と、絵 1 枚の幅、文字の組と絵の組の幅、見出しの大きさと行数（確認は spec 側で決める）
+ */
+export function onePerScreen() {
+  // 常に上に出ているヘッダーの下が、例を見せられる高さ（固定しない低い画面では画面の高さそのまま）
+  const header = document.querySelector('.site-header');
+  const headerPx = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().height : 0;
+  const vh = window.innerHeight - headerPx;
+  const top = (el) => el.getBoundingClientRect().top + window.scrollY;
+  const bottom = (el) => el.getBoundingClientRect().bottom + window.scrollY;
+  const shown = [...document.querySelectorAll('.showcase')].filter((el) => !el.hidden);
+  const problems = [];
+  const examples = shown.map((el) => {
+    const name = el.id;
+    const from = top(el);
+    const height = el.getBoundingClientRect().height;
+    if (height < vh - 1) problems.push(`${name}: 高さ ${Math.round(height)}px が画面（${vh}px）に足りない`);
+    for (const part of el.querySelectorAll('h2, p, .photo')) {
+      if (top(part) < from - 1 || bottom(part) > from + height + 1) problems.push(`${name}: ${part.className || part.tagName} が例の外にはみ出している`);
+    }
+    for (const other of shown) {
+      if (other === el) continue;
+      for (const part of other.querySelectorAll('h2, p, .photo')) {
+        if (bottom(part) > from + 1 && top(part) < from + vh - 1) problems.push(`${name}: 同じ画面に ${other.id} の ${part.className || part.tagName} が見えている`);
+      }
+    }
+    const photos = [...el.querySelectorAll('.photo')];
+    for (const photo of photos) {
+      const cs = getComputedStyle(photo);
+      const border = ['Top', 'Right', 'Bottom', 'Left'].map((s) => parseFloat(cs[`border${s}Width`]));
+      if (border.some((w) => w > 0)) problems.push(`${name}: ${photo.className} に枠線がある（${border.join(' ')}px）`);
+      if (parseFloat(cs.borderTopLeftRadius) < 16) problems.push(`${name}: ${photo.className} の角が丸くない`);
+    }
+    const h2 = el.querySelector('h2');
+    const width = (sel) => Math.round(el.querySelector(sel).getBoundingClientRect().width);
+    return {
+      name,
+      overPx: Math.round(height - vh),
+      photoWidths: photos.map((p) => Math.round(p.getBoundingClientRect().width)),
+      textGroup: width('.showcase-text'),
+      pictureGroup: width('.example'),
+      headingPx: parseFloat(getComputedStyle(h2).fontSize),
+      headingLines: Math.round(h2.getBoundingClientRect().height / parseFloat(getComputedStyle(h2).lineHeight)),
+    };
+  });
+  return { problems, examples };
+}

@@ -13,6 +13,8 @@
     --radius-sm: 6px;
     --radius-md: 8px;
     --radius-lg: 12px;
+    --radius-panel: 20px; /* 編集画面の面の、内側の角（画面の端に付く角は丸めない） */
+    --panel-gap: 8px;     /* 編集画面の区切りの線の太さ。色は --ground */
 
     --touch-target: 44px;
 
@@ -63,7 +65,8 @@ button {
     gap: var(--space-3);
     padding: var(--space-4) var(--space-4);
     background: var(--bg-dark);
-    border-bottom: 1px solid var(--border-muted);
+    /* 編集画面の区切りの線。ヘッダーに付けておくと、動画の画面をスクロールしても線が残る */
+    border-bottom: var(--panel-gap) solid var(--ground);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -285,13 +288,13 @@ button {
 }
 
 /* ---------- Strip (画像が1枚でもあれば表示する小さい一覧) ---------- */
+/* 一覧・写真・編集のボタンは、線で分けずに 1 つの面（--surface）に見せる */
 .strip-wrap {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     background: var(--bg-dark);
-    border-bottom: 1px solid var(--border-muted);
 }
 
 .strip-arrow {
@@ -557,7 +560,7 @@ button {
     justify-content: center;
     padding: var(--space-3);
     overflow: hidden;
-    background: var(--bg);
+    background: var(--surface);
 }
 
 #edit-canvas {
@@ -571,7 +574,6 @@ button {
 
 .edit-bottom-bar {
     background: var(--bg-dark);
-    border-top: 1px solid var(--border-muted);
     padding: var(--space-3) var(--space-4);
     padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
@@ -805,13 +807,6 @@ button {
     padding: 0 var(--space-5);
 }
 
-/* 読み込み・保存の待ち時間に保存ボタンの左で走るキーウィ（js/editor.js） */
-.edit-kiwi {
-    flex-shrink: 0;
-    width: 44px;
-    pointer-events: none;
-}
-
 /* 小さいタブレットの縦向きなどでは、履歴のボタンの文字も隠して 1 行に収める（640px 以下は上の .history-btn の指定で隠れる） */
 @media (max-width: 820px) {
     .edit-toolbar .history-btn {
@@ -824,7 +819,7 @@ button {
 }
 
 /* スマホの幅では 1 行に収まらず保存ボタンが画面の外へ出ていたので、2 段にする。
-   上の段は 残す/消す と 戻す/やり直す、下の段は 透明/白 と、残りの幅いっぱいの保存ボタン（とキーウィ） */
+   上の段は 残す/消す と 戻す/やり直す、下の段は 透明/白 と、残りの幅いっぱいの保存ボタン */
 @media (max-width: 640px) {
     .edit-toolbar {
         flex-wrap: wrap;
@@ -839,23 +834,9 @@ button {
         height: 0;
     }
 
-    /* 待ち時間のキーウィは 透明/白 の右に出し、縮むのを保存ボタンだけにする（切り替えが横に動かないように） */
-    .save-bg {
-        order: 1;
-    }
-
-    .edit-kiwi {
-        order: 2;
-    }
-
     #save-btn {
-        order: 3;
         flex: 1;
         justify-content: center;
-    }
-
-    .edit-kiwi {
-        width: 40px;
     }
 }
 
@@ -922,7 +903,7 @@ button {
     mask-position: center;
 }
 
-/* success・danger のトーストでアイコンの代わりに出すキーウィ（js/toast.js） */
+/* danger のトーストでアイコンの代わりに出すキーウィ（js/toast.js） */
 .toast-kiwi {
     flex-shrink: 0;
     width: 44px;

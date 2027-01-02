@@ -10,16 +10,16 @@
  * 読み込んで自分で選んだ写真と同じ流れでアップロードし、すぐ切り抜きを試せるようにする。
  * お試しの写真が開いた・保存された・自分の写真が選ばれたことは js/try-usage.js で記録する。
  */
-import { createStore } from './store.js?v=1.13.0';
-import { initStrip } from './strip.js?v=1.13.0';
-import { initEditor } from './editor.js?v=1.13.0';
-import { createOriginalSender } from './photo-upload.js?v=1.13.0';
-import { takeFiles } from './handoff.js?v=1.13.0';
-import { showToast } from './toast.js?v=1.13.0';
-import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.13.0';
-import { trackVisit } from './visit.js?v=1.13.0';
-import { mountKiwi } from './kiwi.js?v=1.13.0';
-import { trackTry } from './try-usage.js?v=1.13.0';
+import { createStore } from './store.js?v=1.16.0';
+import { initStrip } from './strip.js?v=1.16.0';
+import { initEditor } from './editor.js?v=1.16.0';
+import { createOriginalSender } from './photo-upload.js?v=1.16.0';
+import { takeFiles } from './handoff.js?v=1.16.0';
+import { showToast } from './toast.js?v=1.16.0';
+import { loadSaved, startAutoSave, isLikelyExpired } from './persist.js?v=1.16.0';
+import { trackVisit } from './visit.js?v=1.16.0';
+import { mountKiwi } from './kiwi.js?v=1.16.0';
+import { trackTry } from './try-usage.js?v=1.16.0';
 
 const TRY_IMAGE_URL = 'assets/try-pottery.jpg';
 const TRY_IMAGE_NAME = 'お試し-花びん.jpg';
@@ -49,6 +49,7 @@ const originals = createOriginalSender({
 const editor = initEditor({
   store,
   originals,
+  onOpened: showTryHint,
   onSaved: ({ sample }) => { if (sample) trackTry('try_save'); },
   elements: {
     canvasEl: document.getElementById('edit-canvas'),
@@ -58,7 +59,6 @@ const editor = initEditor({
     saveBtn: document.getElementById('save-btn'),
     saveBgEl: document.getElementById('save-bg'),
     statusEl: document.getElementById('edit-status'),
-    kiwiEl: document.getElementById('edit-kiwi'),
     emptyHintEl: document.getElementById('empty-hint'),
     editorSectionEl: document.getElementById('editor'),
   },
@@ -79,6 +79,21 @@ const strip = initStrip({
   onClear: () => editor.close(),
   onUploaded: ({ sample }) => trackTry(sample ? 'try_upload' : 'own_upload'),
 });
+
+// 編集画面がまだ無い間に、その場所に出す文。送っている間は「送っている」と出す（元の文のままだと、始まっていないように見える）
+const emptyHintEl = document.getElementById('empty-hint');
+const EMPTY_HINT = emptyHintEl.textContent;
+let loadingTryPhoto = false; // お試しの写真を取ってきている間（まだ一覧に入っていない）
+
+function renderEmptyHint() {
+  const uploading = [...store.getState().sessions.values()].some((s) => s.status === 'uploading');
+  const text = loadingTryPhoto || uploading ? '写真をアップロードしています…' : EMPTY_HINT;
+  if (emptyHintEl.textContent !== text) emptyHintEl.textContent = text;
+}
+store.subscribe(renderEmptyHint);
+
+// お試しの写真が開いたら、どこを押せばよいかを 1 回だけ伝える
+let tryHintPending = false;
 
 start();
 
@@ -118,16 +133,31 @@ async function start() {
   }
 }
 
-/** トップの「お試し画像で始める」から来たとき: お試しの写真をアップロードして開き、どこを押せばよいかを伝える */
+/**
+ * 写真が開いてタップできるようになったときに editor が呼ぶ。お試しの写真なら案内を出す。
+ * お試しより先に別の写真が開いたら（自分で選んだ・お試しの送信が失敗した）、もう案内は出さない。
+ */
+function showTryHint(session) {
+  if (!tryHintPending) return;
+  tryHintPending = false;
+  if (session.sample) showToast({ type: 'info', message: 'お試し写真です。真ん中の花びんをタップしてみましょう' });
+}
+
+/** トップの「お試し画像で始める」から来たとき: お試しの写真をアップロードして開く（案内は開いてから。showTryHint） */
 async function startTry() {
+  loadingTryPhoto = true;
+  renderEmptyHint();
   try {
     const res = await fetch(TRY_IMAGE_URL);
     if (!res.ok) throw new Error(String(res.status));
     const blob = await res.blob();
+    tryHintPending = true;
     strip.handleFiles([new File([blob], TRY_IMAGE_NAME, { type: blob.type || 'image/jpeg' })], { sample: true });
-    showToast({ type: 'info', message: 'お試し写真です。真ん中の花びんをタップしてみましょう' });
   } catch {
     showToast({ type: 'warning', message: 'お試しの写真を読み込めませんでした。写真を選んで始めてください。' });
+  } finally {
+    loadingTryPhoto = false;
+    renderEmptyHint();
   }
 }
 

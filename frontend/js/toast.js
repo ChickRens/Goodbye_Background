@@ -9,10 +9,10 @@
  * 読み上げ: danger/warning は role="alert"（即時に読み上げ）、
  * info/success は role="status"（読み上げ中の内容を遮らない）。
  *
- * success と danger はアイコンの代わりにキーウィを出す（success は跳ねて喜ぶ、danger はしょんぼり）。
+ * danger だけはアイコンの代わりに、しょんぼりしたキーウィを出す（success のキーウィは 2027-01-01 のオーナー判断で外した）。
  * キーウィは飾り（aria-hidden）。カードが消えるときに destroy する。
  */
-import { mountKiwi } from './kiwi.js?v=1.13.0';
+import { mountKiwi } from './kiwi.js?v=1.16.0';
 
 /**
  * mask-image をインラインスタイルとして直接設定する。
@@ -38,7 +38,7 @@ const TYPE_CONFIG = {
   info: { colorVar: '--info', icon: 'assets/info.svg', role: 'status' },
   warning: { colorVar: '--warning', icon: 'assets/warning.svg', role: 'alert' },
   danger: { colorVar: '--danger', icon: 'assets/danger.svg', role: 'alert', kiwi: 'sad' },
-  success: { colorVar: '--success', icon: 'assets/success.svg', role: 'status', kiwi: 'hop' },
+  success: { colorVar: '--success', icon: 'assets/success.svg', role: 'status' },
 };
 
 const CLOSE_ICON = 'assets/X.svg';

@@ -6,6 +6,9 @@
    レイアウト（今の手順だけを出す。どれを出すかは js/video/page.js の renderView）:
    - スマホ（縦長・900px 未満）: 進み具合 → ステージ → 操作パネル の縦並び。進むボタン・切り抜きの操作は画面の下に固定
    - PC（横長・900px 以上）: 左にステージ（その下に切り抜きの操作）、右に進み具合と操作パネル。画面の高さちょうどに収める
+
+   区切り: 面（--surface）と面の間を --panel-gap だけ空け、後ろの --ground を太い線に見せる（ヘッダーの下の線は style.css の .app-header）。
+   画面の端に付く角は四角、面どうしが画面の内側で向き合う角だけ丸い。ステージと、それを編集する操作（.vtools）は間を空けない
    ========================================================== */
 
 /* style.css の #app は画面の高さに固定（写真のアプリ用）。動画ページのスマホでは縦に伸ばしてスクロールさせる */
@@ -26,11 +29,23 @@
         "tools";
     /* パネルの行を伸ばして、中身が短くても下の操作バーが画面の一番下に来るようにする */
     grid-template-rows: auto auto 1fr auto;
+    row-gap: var(--panel-gap);
+    background: var(--ground);
+}
+
+/* 操作バー（.vtools）が無い手順では、その行のすき間（一番下の線）も無くす */
+.vpage:not([data-view="tap"]) {
+    grid-template-areas:
+        "head"
+        "stage"
+        "panel";
+    grid-template-rows: auto auto 1fr;
 }
 
 /* ---------- 進み具合 ---------- */
 .vpage-head {
     grid-area: head;
+    background: var(--surface);
     padding: var(--space-4) var(--space-4) var(--space-3);
     display: grid;
     gap: var(--space-3);
@@ -133,10 +148,8 @@
 .vstage {
     grid-area: stage;
     min-width: 0;
-    background: var(--bg);
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    padding: var(--space-3);
+    background: var(--surface);
+    padding: var(--space-4);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -166,7 +179,7 @@
     min-height: 220px;
     border: 2px dashed var(--border);
     border-radius: var(--radius-lg);
-    background: var(--surface);
+    background: var(--bg); /* ステージの面と同じ色だと沈むので、少し変える */
     color: var(--accent-text);
     font: inherit;
     cursor: pointer;
@@ -184,9 +197,6 @@
     border-color: var(--primary);
     border-style: solid;
 }
-
-/* 動画が無い間に立って待つキーウィ（js/video/page.js が mountKiwi する。飾り） */
-.vselect-kiwi { width: 104px; }
 
 .vselect:disabled {
     opacity: 0.4;
@@ -517,7 +527,8 @@
 .vpanel {
     grid-area: panel;
     min-width: 0;
-    padding: var(--space-4) var(--space-4) 0;
+    background: var(--surface);
+    padding: var(--space-5) var(--space-4) 0;
 }
 
 .vpanel-step {
@@ -586,8 +597,7 @@
     gap: var(--space-2);
     margin: 0 calc(var(--space-4) * -1);
     padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-    background: var(--bg-dark);
-    border-top: 1px solid var(--line);
+    background: var(--surface);
 }
 
 .vpanel-actions .primary-btn {
@@ -695,8 +705,7 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-    background: var(--bg-dark);
-    border-top: 1px solid var(--border-muted);
+    background: var(--surface);
 }
 
 .vtools .spacer {
@@ -706,6 +715,55 @@
 .vtools #next-btn {
     flex-shrink: 0;
     padding: 0 var(--space-5);
+}
+
+/* スマホ: 下に固定したボタンの帯は、説明（.vpanel）と同じ面に見せる（間に線を入れない）。
+   帯の下に隠れていく文字だけを、帯のすぐ上でぼかす。ぼかす高さは、すぐ上の中身との余白（--space-4）と同じなので、
+   最後までスクロールしたときは中身にかからない */
+@media (max-width: 899.98px) {
+    .vtools {
+        margin-top: calc(var(--panel-gap) * -1);
+    }
+
+    .vpage[data-view="tap"] .vpanel {
+        padding-bottom: var(--space-4);
+    }
+
+    .vpanel-actions::before,
+    .vtools::before {
+        content: "";
+        position: absolute;
+        inset: auto 0 100%;
+        height: var(--space-4);
+        background: linear-gradient(transparent, var(--surface));
+        pointer-events: none;
+    }
+}
+
+/* 幅 375px では「次へ」が画面の右へはみ出していたので、間と余白を詰めて「残す／消す」を残りの幅に収める（320px でも収まる） */
+@media (max-width: 480px) {
+    .vtools {
+        gap: 6px;
+        padding-left: var(--space-3);
+        padding-right: var(--space-3);
+    }
+
+    .vtools .spacer {
+        display: none;
+    }
+
+    .vtools .mode-switch {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .vtools .mode-btn {
+        padding: 0 4px;
+    }
+
+    .vtools #next-btn {
+        padding: 0 var(--space-4);
+    }
 }
 
 /* 「別の動画にする」など、目立たせなくてよい操作の文字ボタン */
@@ -787,13 +845,6 @@
     font-weight: 600;
 }
 
-/* 完成したら跳ねるキーウィ（js/video/page.js）。ダウンロードの上に置く */
-.vdone-kiwi {
-    justify-self: center;
-    width: 72px;
-    margin-bottom: 4px;
-}
-
 .vdone {
     display: grid;
     gap: var(--space-2);
@@ -804,6 +855,11 @@
     min-height: 52px;
     text-decoration: none;
     font-size: 1rem;
+}
+
+/* 受け取っている間（js/video/page.js）。もう一度押しても何も起きない */
+.vdownload[aria-disabled="true"] {
+    cursor: progress;
 }
 
 .visually-hidden {
@@ -822,8 +878,11 @@
         height: 100dvh;
     }
 
-    .vpage {
+    /* :not([data-view="tap"]) の並び（スマホ用）より強くするため、:is で同じ強さにする */
+    .vpage:is([data-view]) {
         min-height: 0;
+        row-gap: 0; /* 進み具合と説明の間の線は .vpanel の margin-top。row-gap にすると、ステージと操作の間も空く */
+        column-gap: var(--panel-gap);
         grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px);
         grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
@@ -836,7 +895,7 @@
     .vstage {
         min-height: 0;
         overflow: hidden;
-        border: 0;
+        border-radius: 0 var(--radius-panel) 0 0;
         padding: var(--space-5);
     }
 
@@ -868,29 +927,23 @@
        .vplayer の 100dvh - 140px のままだと動画が大きすぎ、上下がステージ（overflow: hidden）からはみ出して
        タイトルとボタンが見えず、選ぶ画面から戻れなくなった（2026-11-19。「次へ」も点も押せなくなる） */
     .frame-picker .vplayer {
-        max-height: calc(100dvh - 360px);
+        max-height: calc(100dvh - 368px);
     }
 
     /* PC では左の列の一番下（フレームの真下）に置く。固定はしない */
     .vtools {
         position: static;
         padding: var(--space-3) var(--space-5);
-        background: var(--surface);
-        border-top: 1px solid var(--line);
-    }
-
-    .vpage-head,
-    .vpanel {
-        background: var(--surface);
-        border-left: 1px solid var(--line);
     }
 
     .vpage-head {
+        border-radius: var(--radius-panel) 0 0 var(--radius-panel);
         padding: var(--space-5) var(--space-5) var(--space-4);
-        border-bottom: 1px solid var(--line);
     }
 
     .vpanel {
+        border-radius: var(--radius-panel) 0 0 0;
+        margin-top: var(--panel-gap);
         min-height: 0;
         overflow-y: auto;
         padding: var(--space-5) var(--space-5) 0;
@@ -902,7 +955,6 @@
         margin: var(--space-2) 0 0;
         padding: 0 0 var(--space-4);
         background: transparent;
-        border-top: 0;
     }
 }
 

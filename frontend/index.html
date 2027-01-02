@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="home">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -46,11 +46,11 @@
 </script>
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-500.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/mplus-rounded-1c-800.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="css/tokens.css?v=1.13.0" />
-<link rel="stylesheet" href="css/checker-colors.css?v=1.13.0" />
-<link rel="stylesheet" href="css/site.css?v=1.13.0" />
-<link rel="stylesheet" href="css/kind-switch.css?v=1.13.0" />
-<link rel="stylesheet" href="css/kiwi.css?v=1.13.0" />
+<link rel="stylesheet" href="css/tokens.css?v=1.16.0" />
+<link rel="stylesheet" href="css/checker-colors.css?v=1.16.0" />
+<link rel="stylesheet" href="css/site.css?v=1.16.0" />
+<link rel="stylesheet" href="css/kind-switch.css?v=1.16.0" />
+<link rel="stylesheet" href="css/kiwi.css?v=1.16.0" />
 </head>
 <body>
 <header class="site-header">
@@ -101,11 +101,11 @@
 
   <section class="section">
     <div class="wrap">
-      <!-- 例と特徴を左右交互に並べる。例は写真と動画で仕上がりが違う（写真は透明、動画は単色の背景）ので両方見せる -->
+      <!-- 例と特徴を 1 画面に 1 つずつ、左右交互に並べる（高さと絵の大きさは css/site.css の .showcase）。例は写真と動画で仕上がりが違う（写真は透明、動画は単色の背景）ので両方見せる -->
       <div class="showcase" id="example-photo">
         <div class="showcase-text">
-          <h2>何通りでも切り抜ける</h2>
-          <p><span class="nobr">同じ写真から、</span><span class="nobr">残したい対象ごとに</span><span class="nobr">別々の切り抜きを</span><span class="nobr">作れます。</span></p>
+          <h2><span class="nobr">何通りでも</span><span class="nobr">切り抜ける</span></h2>
+          <p><span class="nobr">同じ写真から、</span><span class="nobr">残したい対象ごとに</span><span class="nobr"><strong>別々の切り抜き</strong>を</span><span class="nobr">作れます。</span><span class="showcase-more"><span class="nobr">いらない所は</span><span class="nobr">「消す」で</span><span class="nobr">タップすれば</span><span class="nobr">外せます。</span><span class="nobr">保存は元の解像度のまま、</span><span class="nobr">背景は透明か白です。</span></span></p>
         </div>
         <figure class="example">
           <div class="example-pair">
@@ -120,8 +120,8 @@
            再生できないときは js/home.js が見出しと説明ごとこの行を隠す。前後の2本は再生位置をそろえて流す -->
       <div class="showcase showcase-reverse" id="example-video">
         <div class="showcase-text">
-          <h2>10秒の動画も</h2>
-          <p><span class="nobr">タップしたものを最後まで追いかけて、</span><span class="nobr">背景をグリーンバックなどの</span><span class="nobr">単色に置き換えます。</span></p>
+          <h2><span class="nobr">10秒の</span><span class="nobr">動画も</span></h2>
+          <p><span class="nobr">タップしたものを<strong>最後まで追いかけて</strong>、</span><span class="nobr">背景をグリーンバックなどの</span><span class="nobr">単色に置き換えます。</span><span class="showcase-more"><span class="nobr">編集アプリで、</span><span class="nobr">好きな背景に</span><span class="nobr">差し替えられます。</span><span class="nobr">長い動画は、</span><span class="nobr">使いたい所を</span><span class="nobr">10秒まで</span><span class="nobr">選べます。</span></span></p>
         </div>
         <figure class="example">
           <div class="example-pair">
@@ -153,6 +153,6 @@
     <a href="privacy.html">プライバシーポリシー</a>
   </div>
 </footer>
-<script type="module" src="js/home.js?v=1.13.0"></script>
+<script type="module" src="js/home.js?v=1.16.0"></script>
 </body>
 </html>

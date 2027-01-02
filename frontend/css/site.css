@@ -83,6 +83,25 @@ a:hover { color: var(--accent-text-hover); }
     min-height: 72px;
 }
 
+/* トップだけ、スクロールしてもヘッダーを常に上に出す（写真・動画の画面の .app-header と同じ）。
+   z-index は「くわしく」のカード（2）とキーウィ（1）より手前。どちらもヘッダーの下を通る。
+   --header-height（72px + 下の線 1px）は、下の .showcase の高さと、Tab で移動した先がヘッダーに隠れないための scroll-padding が使う。
+   横向きのスマホなど高さ 480px 以下の画面では固定しない（画面の 2 割をふさぎ、例が 1 画面に収まらなくなる） */
+.home { --header-height: 0px; }
+
+@media (min-height: 481px) {
+    .home {
+        --header-height: calc(73px + env(safe-area-inset-top, 0px));
+        scroll-padding-top: var(--header-height);
+    }
+    .home .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+}
+
 /* ロゴ: キーウィの絵 + 主役の色の太字（Duolingo のロゴと同じく、キャラと書体でブランドを見せる） */
 .wordmark {
     display: inline-flex;
@@ -206,13 +225,11 @@ a:hover { color: var(--accent-text-hover); }
     background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
-/* 例の枠: Duolingo のカードと同じく、太めのグレーの枠と下だけ太いふち・大きめの角丸 */
+/* 例の絵: 大きめの角丸だけ。枠線や下だけ太いふちは付けない（ボタンと同じ形になり、押せる物に見える） */
 .photo {
     margin: 0;
     overflow: hidden;
     border-radius: 16px;
-    border: 2px solid var(--line);
-    border-bottom-width: 4px;
     background-color: var(--surface);
 }
 
@@ -236,12 +253,9 @@ h1, h2, h3 {
     text-wrap: balance;
 }
 
+/* 上下の余白は中の .showcase が画面の高さで持つ。下だけ、最後の 1 行とフッターの間をあける */
 .section {
-    padding: 88px 0;
-}
-
-@media (min-width: 860px) {
-    .section { padding: 144px 0; }
+    padding-bottom: 48px;
 }
 
 .section + .section {
@@ -326,7 +340,7 @@ h1, h2, h3 {
 .start-error { grid-area: error; }
 
 /* 演出の舞台（js/popout.js が正方形にし、中にスマホと手前のキーウィを割合で置く）。ここでは幅だけ決める。
-   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは受けない */
+   スマホの高さ = 舞台の 92%。スマホでは画面の約 3 割（min(30svh, 220px)）にする。クリックは手前のキーウィだけが受ける */
 .start-stage {
     width: calc(min(30svh, 220px) / 0.92);
     margin: 16px auto 0;
@@ -489,10 +503,19 @@ h1, h2, h3 {
 .start-try:disabled { cursor: progress; opacity: 0.7; }
 
 /* 演出で飛び出して手前に立つキーウィ（js/popout.js が作る #start-kiwi）。位置・幅は popout.js が舞台に対する割合で書く。
-   スマホの絵より手前に描く。クリックは受けない */
+   スマホの絵より手前に描く。触れるのは、着地した後のキーウィの形（[data-part="hit"]）の上だけ。
+   押すとどこかへ移る物ではないので、カーソルは矢印のまま */
 .start .start-kiwi {
     pointer-events: none;
     z-index: 1;
+}
+
+.start .start-kiwi [data-part="hit"] {
+    pointer-events: auto;
+    touch-action: manipulation; /* 続けて押しても拡大しない（スクロールはできる） */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /* 選んだら右へ走って出ていく（home.js が popout の finish() の後に is-running を付ける） */
@@ -545,6 +568,11 @@ h1, h2, h3 {
     .start-details .start-zone-limits { margin-left: 0; }
 }
 
+@media (min-width: 1080px) and (min-aspect-ratio: 5/4) {
+    .start { padding: 40px 0; } /* 1520×736 の画面で、いちばん下の「くわしく」まで見える余白 */
+    .start h1 { font-size: 2.5rem; line-height: 1.3; } /* Duolingo の最初の見出し（約 32px）より少し大きく */
+}
+
 .start-error {
     margin: 8px 0 0;
     color: var(--danger-ink);
@@ -552,14 +580,16 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-/* 例と特徴の行。スマホは文字が上・例が下、パソコンは 2 列で、2 行目は左右を入れ替える */
+/* 例と特徴。1 画面に 1 つずつ見せる: 1 つの高さを、画面から上のヘッダーを引いた高さにして、中身を上下の真ん中に置く。
+   入りきらない低い画面では、切らずに高さのほうを伸ばす。スクロールは普通のまま（吸い付かせない）。
+   svh（スマホのアドレスバーが出ているときの高さ）なので、バーが出ていても 1 画面に収まる */
 .showcase {
     display: grid;
-    gap: 32px;
-    align-items: center;
+    align-content: center;
+    gap: 24px;
+    min-height: calc(100svh - var(--header-height));
+    padding: clamp(12px, 4svh, 24px) 0;
 }
-
-.showcase + .showcase { margin-top: 88px; }
 
 /* 見出しは Duolingo の「free. fun. effective.」と同じく、大きく太く主役の色で。本文はグレーで 1 行を短く */
 .showcase-text h2 {
@@ -571,47 +601,88 @@ h1, h2, h3 {
 }
 .showcase-text p { margin: 0; max-width: 26em; font-size: var(--fs-lead); color: var(--ink-muted); text-wrap: balance; word-break: auto-phrase; }
 
-/* スマホでは Duolingo と同じく、見出しと説明を真ん中にそろえる */
-@media (max-width: 859.98px) {
-    .showcase-text,
-    .showcase + p { text-align: center; }
-    .showcase-text p { margin-inline: auto; }
-}
+/* 文字の下に絵を積むときは Duolingo のスマホ表示と同じく、見出しと説明を真ん中にそろえる（2 列のときは下で左寄せに戻す） */
+.showcase-text { text-align: center; }
+.showcase-text p { margin-inline: auto; }
 
-.showcase + p { margin-top: 88px; }
+.showcase + p { margin: 0; text-align: center; }
 
 /* 文節の途中で折り返さないための塊。auto-phrase は Chromium 専用なので、Safari・Firefox でも文節で折れるよう手で区切る */
 .nobr { display: inline-block; }
 
-@media (min-width: 860px) {
-    .showcase { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 96px; }
-    .showcase-text h2 { margin-bottom: 24px; }
-    .showcase + .showcase { margin-top: 144px; }
-    .showcase + p { margin-top: 144px; }
-    .showcase-reverse .showcase-text { order: 2; }
-}
+/* 例の説明の続きと太字。パソコンの 2 列でだけ出す（スマホでは絵が小さくなりすぎるので、短い説明のまま） */
+.showcase-more { display: none; }
+.showcase-text strong { font-weight: inherit; }
+
 
 .example {
     margin: 0;
 }
 
+/* 切り抜き前 → 後の組。縦長の画面では上下に積み、2 枚と文字が 1 画面に収まるいちばん大きい幅にする。
+   --room は絵のほかに要る高さ（見出し・説明・矢印・余白。文字がいちばん多く折れる幅 320px で測った） */
 .example-pair {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: center;
     align-items: center;
     gap: 8px;
+    width: min(100%, max(160px, calc((100svh - var(--header-height) - var(--room)) / 2 * var(--ratio))));
+    margin-inline: auto;
 }
+
+.example-pair .photo {
+    width: 100%;
+    aspect-ratio: var(--ratio);
+}
+
+#example-photo { --ratio: 4 / 3; --room: 254px; }
+/* キーウィの動画は横長（16:9）なので、切り取らずに収まる比にする */
+#example-video { --ratio: 16 / 9; --room: 284px; }
 
 .example-arrow {
     color: var(--ink-muted);
+    transform: rotate(90deg); /* 絵は右向きの矢印。上下に積むときは下へ向ける */
 }
 
-#example-photo .photo { aspect-ratio: 4 / 3; }
+/* 横長の画面では、前と後を左右に並べる（200px は絵のほかに要る高さ） */
+@media (orientation: landscape) {
+    .example-pair {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        width: min(100%, max(480px, calc((100svh - var(--header-height) - 200px) * 2 * var(--ratio))));
+    }
+    .example-arrow { transform: none; }
+}
 
-/* 動画の例の枠。キーウィの例は横長（16:9）なので、切り取らずに収まる比にする */
+/* パソコン: 文字と絵を同じ幅（1:1）の 2 列にして、2 つめは左右を入れ替える。大きさは Duolingo の例の画面に合わせた
+   （見出し 48px で 1 行・説明は 4 行・左右に余白）。絵は外側に寄せ、端をヘッダーのロゴとお問い合わせにそろえる。
+   幅 1080px 未満や正方形に近い画面では、上の並び（文字の下に絵）のままにする */
+@media (min-width: 1080px) and (min-aspect-ratio: 5/4) {
+    .showcase {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 16px;
+        padding: 48px 0;
+    }
+    .showcase-reverse .showcase-text { order: 2; }
+    .showcase-text { text-align: left; }
+    .showcase-text h2 { margin-bottom: 24px; font-size: 3rem; }
+    /* 23.5em は、いちばん長い行（23 文字）が 1 行に収まる幅 */
+    .showcase-text p { margin-inline: 0; max-width: 23.5em; font-size: 1.25rem; line-height: 1.7; }
+    .example-pair {
+        grid-template-columns: minmax(0, 1fr);
+        /* 160px は絵のほかに空ける高さ（上下の余白と矢印） */
+        width: min(100%, 420px, max(240px, calc((100svh - var(--header-height) - 160px) / 2 * var(--ratio))));
+        margin-inline: auto 0;
+    }
+    .showcase-reverse .example-pair { margin-inline: 0 auto; }
+    .example-arrow { transform: rotate(90deg); }
+    .showcase-more { display: inline; }
+    .showcase-text strong { color: var(--ink); font-weight: 800; }
+}
+
+/* 動画の例の枠 */
 .example-video-frame {
     position: relative;
-    aspect-ratio: 16 / 9;
     background: var(--surface);
 }
 
