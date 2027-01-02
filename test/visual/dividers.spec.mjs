@@ -1,7 +1,8 @@
-// 編集画面（写真・動画）の区切り。1px の直線ではなく、面と面の間の太い 1 色の線（--panel-gap・--ground）で分ける。
+// 編集画面（写真・動画）の区切り。面と面の間は、太い 1 色の線（--panel-gap・--ground）で分ける。
+// - ヘッダーの下だけは、トップのヘッダーと同じ細い線（1px・--line）
 // - ヘッダーと面は同じ色。線はグラデーションにしない
 // - 編集する所（写真・フレーム）と編集のボタン、写真の一覧は 1 つの面にして、線を入れない
-// - 画面の端には、線も丸みも付けない。丸いのは、PC の動画の画面で面どうしが向き合う内側の角だけ
+// - 画面の端には、線も丸みも付けない。丸いのは、PC の動画の画面で面どうしが向き合う内側の角だけ（ヘッダーの細い線に当たる所も丸い）
 // - スマホの下に固定したボタンの帯の上に線は無く、「次へ」が画面に収まる
 import { test, expect } from '@playwright/test';
 import { SCREENS } from './screens.mjs';
@@ -29,24 +30,36 @@ const looks = (page, ...selectors) => Promise.all(selectors.map((s) => look(page
 /** tokens の値を、計算後の値（px の数・rgb）で返す */
 const tokens = (page) => page.evaluate(() => {
   const probe = document.createElement('i');
-  probe.style.cssText = 'position:absolute;width:var(--panel-gap);height:var(--radius-panel);background:var(--ground);color:var(--surface)';
+  probe.style.cssText = 'position:absolute;width:var(--panel-gap);height:var(--radius-panel);background:var(--ground);color:var(--surface);outline:1px solid var(--line)';
   document.body.append(probe);
   const s = getComputedStyle(probe);
-  const out = { gap: parseFloat(s.width), radius: parseFloat(s.height), ground: s.backgroundColor, surface: s.color };
+  const out = { gap: parseFloat(s.width), radius: parseFloat(s.height), ground: s.backgroundColor, surface: s.color, line: s.outlineColor };
   probe.remove();
   return out;
 });
 const open = (page, name) => load(page, SCREENS.find((s) => s.name === name));
 const isPc = (page) => page.viewportSize().width >= PC;
 
-/** ヘッダーは面と同じ色のままで、下に太い線が 1 本 */
+/** ヘッダーは面と同じ色のままで、下にトップと同じ細い線が 1 本 */
 function expectHeader(header, t) {
   expect(header.color).toBe(t.surface);
   expect(header.image).toBe('none');
-  expect(header.borders).toEqual([0, 0, t.gap, 0]);
-  expect(header.line).toBe(t.ground);
+  expect(header.borders).toEqual([0, 0, 1, 0]);
+  expect(header.line).toBe(t.line);
   expect(header.radii).toEqual(SQUARE);
 }
+
+test('ヘッダーの下の線は、トップと編集画面で同じ太さ・同じ色', async ({ page }) => {
+  const lines = [];
+  for (const [name, header] of [['home', '.site-header'], ['photo-editing', '.app-header'], ['video-select', '.app-header']]) {
+    await open(page, name);
+    const { borders, line } = await look(page, header);
+    lines.push({ borders, line });
+  }
+  expect(lines[0].borders).toEqual([0, 0, 1, 0]);
+  expect(lines[1]).toEqual(lines[0]);
+  expect(lines[2]).toEqual(lines[0]);
+});
 
 test('動画を選ぶ: 面の間だけが太い線になり、画面の端には線も丸みも無い', async ({ page }) => {
   await open(page, 'video-select');

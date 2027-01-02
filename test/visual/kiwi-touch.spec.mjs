@@ -1,4 +1,4 @@
-// トップのキーウィ: 触る（押す・マウスを乗せる）とくすぐったがる。スクロール・選択エリア・写真を選んで走り去る動きの邪魔をしないこと。
+// トップのキーウィ: 押す（クリック・タップ）とくすぐったがる。マウスを乗せただけでは動かない。スクロール・選択エリア・写真を選んで走り去る動きの邪魔をしないこと。
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
@@ -68,19 +68,21 @@ test('キーウィ: 触れるのはキーウィの形の上だけで、スマホ
   expect(Math.min(...r.size)).toBeGreaterThanOrEqual(40); // 指で押せる大きさ
 });
 
-test('キーウィ: マウスを乗せると 1 回だけ動き、乗せたままでは繰り返さない', async ({ page, hasTouch }) => {
+test('キーウィ: マウスを乗せただけ・通り過ぎただけでは動かず、クリックすると動く', async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'マウスの端末だけ');
   await openLanded(page);
   const { x, y } = await bodyPoint(page);
-  await page.mouse.move(x, y);
-  await expect.poll(() => tickling(page)).toBe(true);
-  await expect.poll(() => tickling(page)).toBe(false);
-  for (let i = 0; i < 8; i++) {
+  await page.mouse.move(2, 2);
+  await page.mouse.move(x, y, { steps: 5 });
+  for (let i = 0; i < 5; i++) {
     await page.waitForTimeout(200);
     expect(await tickling(page)).toBe(false);
   }
-  await page.mouse.move(2, 2);
-  await page.mouse.move(x, y);
+  await page.mouse.move(2, 2, { steps: 5 });
+  await page.mouse.move(x, y, { steps: 5 });
+  expect(await tickling(page)).toBe(false);
+  await page.mouse.down();
+  await page.mouse.up();
   await expect.poll(() => tickling(page)).toBe(true);
 });
 

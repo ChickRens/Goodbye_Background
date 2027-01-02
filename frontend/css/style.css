@@ -14,7 +14,7 @@
     --radius-md: 8px;
     --radius-lg: 12px;
     --radius-panel: 20px; /* 編集画面の面の、内側の角（画面の端に付く角は丸めない） */
-    --panel-gap: 8px;     /* 編集画面の区切りの線の太さ。色は --ground */
+    --panel-gap: 8px;     /* 編集画面の、面と面の間の線の太さ。色は --ground */
 
     --touch-target: 44px;
 
@@ -65,8 +65,8 @@ button {
     gap: var(--space-3);
     padding: var(--space-4) var(--space-4);
     background: var(--bg-dark);
-    /* 編集画面の区切りの線。ヘッダーに付けておくと、動画の画面をスクロールしても線が残る */
-    border-bottom: var(--panel-gap) solid var(--ground);
+    /* トップのヘッダー（site.css の .site-header）と同じ細い線。太い線（--panel-gap）は、面と面の間だけに使う */
+    border-bottom: 1px solid var(--line);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -99,7 +99,7 @@ button {
     white-space: nowrap;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 440px) {
     .app-header-nav { gap: var(--space-2); }
     .app-header-nav .app-header-link { font-size: 0.8rem; }
     .app-header:has(.app-header-nav) h1 { font-size: 0.95rem; }
@@ -130,7 +130,7 @@ button {
 
 .app-home-link { white-space: nowrap; }
 
-@media (max-width: 420px) {
+@media (max-width: 440px) {
     .app-home-link { gap: 6px; }
     .app-home-link::before { width: 22px; height: 22px; }
 }

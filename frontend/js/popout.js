@@ -1,10 +1,10 @@
 // トップの演出: スマホに映った森の写真から、キーウィだけが切り抜かれて飛び出し、手前に着地して立つ（全部で 3 秒、1 回だけ）。
 // 時刻 → 段階（popoutState）・跳ぶ道筋（popoutJumpPos）・スマホの絵（phoneSvg）は純粋関数。画面で動かす mountPopout だけが DOM を触る。
 // 飛び出したキーウィは kiwi.js の mountKiwi で動かす（跳ぶ間は 'hop'、その後は自分で 'stand' に戻る）。
-// 立った後は、触ると（マウスを乗せる・押す）くすぐったがる（kiwi.js の 'tickle'）。触れるのはキーウィの形の上だけ。
+// 立った後は、押すと（クリック・タップ）くすぐったがる（kiwi.js の 'tickle'）。触れるのはキーウィの形の上だけ。
 // 色はスマホの枠だけ tokens.css の変数（--phone-frame・--surface）。画面の中は写真なので森・キーウィの色のまま。
-import { KIWI_HOP_SECONDS, kiwiSvg, mountKiwi } from './kiwi.js?v=1.16.0';
-import { forestSvg } from './forest.js?v=1.16.0';
+import { KIWI_HOP_SECONDS, kiwiSvg, mountKiwi } from './kiwi.js?v=1.16.3';
+import { forestSvg } from './forest.js?v=1.16.3';
 
 // 各段階が始まる秒（写真 0〜0.6、点線 0.6〜2.0、跳ぶ 2.0〜3.0、以後は立つ）
 export const POPOUT_TIMES = Object.freeze({ trace: 0.6, jump: 2.0, done: 2.0 + KIWI_HOP_SECONDS });
@@ -65,7 +65,7 @@ const OUTLINE_D = 'M40 160 C40 70 140 40 210 50 C280 55 340 120 335 160 C330 230
 const DASH = '40 28'; // 破線（pathLength=1000 に対する長さ）
 
 // 触れる範囲: 立ち姿のキーウィの形（体・頭・くちばし・足）より少しだけ大きい（キーウィの表示範囲の座標）。
-// 動く部品に付けると、動くたびにマウスが外れて入り直し、乗せているだけでくり返し反応するので、動かない透明の形にする
+// 動く部品に付けると、動いている間に押した所から体が外れて続けて押しにくいので、動かない透明の形にする
 const HIT_D = 'M50 157 C50 100 95 66 150 66 C168 66 180 70 190 75 C198 62 212 54 228 54 C252 54 272 70 275 96 L332 146 C336 156 326 162 316 158 L262 138 C254 144 246 148 238 149 C240 186 222 214 200 226 L200 260 L88 260 L92 220 C66 206 50 184 50 157 Z';
 
 const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
@@ -186,16 +186,13 @@ export function mountPopout(stage, { ground = 'light' } = {}) {
 
   // 着地してから触れるようにする。pointer-events は css/site.css（舞台は none のまま、この形だけ auto）。
   // click なので、キーウィの上から指をすべらせたときは反応せずスクロールする。
-  // マウスは乗せただけでも反応する（押せることが見た目で分からないため）。乗せたままではくり返さない
+  // マウスを乗せただけでは反応しない（通り過ぎただけで動いてしまうため。2027-01-02 のオーナーの依頼）
   function listenTouch() {
     const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     hit.setAttribute('data-part', 'hit');
     hit.setAttribute('d', HIT_D);
     hit.setAttribute('fill', 'transparent');
     hit.addEventListener('click', () => kiwi.tickle());
-    hit.addEventListener('pointerenter', (evt) => {
-      if (evt.pointerType === 'mouse' && kiwi.pose === 'stand') kiwi.tickle();
-    });
     kiwiEl.querySelector('svg').append(hit);
   }
 
